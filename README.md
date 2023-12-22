@@ -1,2 +1,2 @@
-# calcium_imaging_gui
+# Calcium Imaging Gui
 GUI for calcium imaging analyses
