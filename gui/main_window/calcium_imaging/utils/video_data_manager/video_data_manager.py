@@ -75,14 +75,14 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
         self.pause()
         current_frame = self.calculate_current_frame()
 
-        # image = self.process_current_frame(
-        #     self.watershed.filename,
-        #     current_frame,
-        #     self.stack.width,
-        #     self.stack.height
-        # )
+        image = self.process_current_frame(
+            self.watershed.filename,
+            current_frame,
+            self.stack.width,
+            self.stack.height
+        )
 
-        return current_frame  #image, current_frame
+        return image, current_frame
 
     def create_speed_menu(self):
         menu = QMenu('Speed')
