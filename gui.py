@@ -3,7 +3,7 @@ import sys
 
 from PyQt6.QtWidgets import QApplication
 
-from optogenetic_mask_curator.arc_intrepid_imaging import ArcIntrepidImaging
+from gui.arc_intrepid_imaging import ArcIntrepidImaging
 from qt_material import apply_stylesheet
 
 # TODO add sweep video in retinotopic mapping visualization

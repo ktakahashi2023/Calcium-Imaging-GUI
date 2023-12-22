@@ -1,0 +1,157 @@
+import os
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import QMainWindow, QDialog, QMessageBox, QToolBar, QDockWidget
+
+from .main_window import (
+    ArduinoLoggerWidget,
+    GaborMapping,
+    SelectFolderDialog,
+    AnalyzedGaborWidget,
+    WelcomingCentralWidget,
+    AnalyzedRetinotopyWidget,
+    RetinotopicMapping
+)
+from .menu_bar import MainWindowMenuBar
+
+
+class ArcIntrepidImaging(QMainWindow):
+    def __init__(self):
+        super().__init__()
+
+        self.resize(1000, 800)
+
+        self.setWindowIcon(QIcon(
+            os.path.join(
+                os.path.dirname(os.path.dirname(__file__)),
+                '/icons',
+                'uva_icon.png')
+        )
+        )
+        self.menu_bar = MainWindowMenuBar()
+        self.setMenuBar(self.menu_bar)
+        self.menu_bar.files_menu.main_action.triggered.connect(self.back_to_main)
+        self.menu_bar.files_menu.close_program_action.triggered.connect(self.close)
+
+        self.setWindowTitle("ARC-INTREPID Imaging")
+
+        self.init_gui()
+
+    def init_gui(self):
+
+        self.welcoming_central_widget = WelcomingCentralWidget()
+
+        self.setCentralWidget(self.welcoming_central_widget)
+
+        self.gabor_mapping_widget = GaborMapping()
+        self.analyzed_gabor_widget = AnalyzedGaborWidget()
+        self.arduino_logger_widget = ArduinoLoggerWidget()
+        self.analyzed_retinotopy_widget = AnalyzedRetinotopyWidget()
+        self.retinotopic_mapping_widget = RetinotopicMapping()
+        # self.MaskProjectorWidget = MaskProjectorWidget()
+
+        self.gabor_analyses_data = None
+        self.retinotopic_analyses_data = None
+
+        self.welcoming_central_widget.button_open_gabor_mapping.clicked.connect(
+            self.open_gabor_mapping
+        )
+
+        self.welcoming_central_widget.button_open_retinotopic_mapping.clicked.connect(
+            self.open_retinotopic_mapping
+        )
+
+        self.welcoming_central_widget.button_open_analyzed_gabor.clicked.connect(
+            self.open_analyzed_gabor
+        )
+
+        self.welcoming_central_widget.button_open_analyzed_retinotopy.clicked.connect(
+            self.open_analyzed_retinotopy
+        )
+
+        # self.welcoming_central_widget.button_project_mask.clicked.connect(
+        #     self.open_mask_projector
+        # )
+        self.welcoming_central_widget.button_arduino_logger.clicked.connect(
+            self.open_arduino_logger
+        )
+
+        self.setCentralWidget(self.welcoming_central_widget)
+
+    def open_gabor_mapping(self):
+        select_folder_dialog = SelectFolderDialog(self.gabor_mapping_widget, ttl=False)
+        if select_folder_dialog.exec() == QDialog.DialogCode.Accepted:
+
+            analyses_output = self.gabor_mapping_widget.start_analyses(
+                experiment_directory=select_folder_dialog.folder_to_analyses,
+                experiment_parameters=select_folder_dialog.experiment_parameters,
+            )
+
+            if analyses_output is False:
+                QMessageBox.information(self, "Information", "Analysis was canceled.")
+            else:
+                self.setCentralWidget(self.gabor_mapping_widget)
+                self.gabor_analyses_data = analyses_output
+                self.open_analyzed_gabor()
+
+    def open_retinotopic_mapping(self):
+
+        select_folder_dialog = SelectFolderDialog(self.retinotopic_mapping_widget, ttl=True)
+        if select_folder_dialog.exec() == QDialog.DialogCode.Accepted:
+
+            analyses_output = self.retinotopic_mapping_widget.start_analyses(
+                ttl_directory=select_folder_dialog.ttl_folder,
+                wfield_directory=select_folder_dialog.folder_to_analyses,
+                experiment_parameters=select_folder_dialog.experiment_parameters
+            )
+
+            if analyses_output is False:
+                QMessageBox.information(self, "Information", "Analysis was canceled.")
+            else:
+                self.setCentralWidget(self.retinotopic_mapping_widget)
+                self.retinotopic_analyses_data = analyses_output
+                self.open_analyzed_retinotopy()
+
+    def open_analyzed_gabor(self):
+        self.analyzed_gabor_widget.init_visualization(
+            stack_time_aligned=self.gabor_analyses_data
+        )
+        self.setCentralWidget(self.analyzed_gabor_widget.window)
+        self.addDockWidget(
+            Qt.DockWidgetArea.BottomDockWidgetArea,
+            self.analyzed_gabor_widget.playback_controls
+        )
+        self.addDockWidget(
+            Qt.DockWidgetArea.TopDockWidgetArea,
+            self.analyzed_gabor_widget.top_dock_widget
+        )
+
+    def open_analyzed_retinotopy(self):
+        self.analyzed_retinotopy_widget.init_visualization(
+            stack_time_aligned=self.retinotopic_analyses_data
+        )
+        self.setCentralWidget(self.analyzed_retinotopy_widget.window)
+        self.addDockWidget(
+            Qt.DockWidgetArea.BottomDockWidgetArea,
+            self.analyzed_retinotopy_widget.playback_controls
+        )
+
+    def open_arduino_logger(self):
+        self.addDockWidget(
+            Qt.DockWidgetArea.LeftDockWidgetArea,
+            self.arduino_logger_widget.arduino_logger_dock
+        )
+        self.setCentralWidget(self.arduino_logger_widget)
+
+    def back_to_main(self):
+        for toolbar in self.findChildren(QToolBar):
+            self.removeToolBar(toolbar)
+
+        for dock in self.findChildren(QDockWidget):
+            self.removeDockWidget(dock)
+
+        self.init_gui()
+
+    # def update_main_window(self):
+    #     self.setCentralWidget(self.analyzed_retinotopy_widget.window)
