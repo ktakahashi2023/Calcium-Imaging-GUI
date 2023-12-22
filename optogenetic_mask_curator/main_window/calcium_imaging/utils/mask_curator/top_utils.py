@@ -1,0 +1,76 @@
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QAction
+from PyQt6.QtWidgets import QToolBar, QToolButton, QMenu, QColorDialog
+
+from optogenetic_mask_curator.icons import get_icon_from_resources
+
+
+class TopUtils(QToolBar):
+    def __init__(self, painter):
+        super().__init__("UpperToolbar")
+        self.painter = painter
+
+        self.setMovable(False)
+        self.setFloatable(False)
+
+        save_action = QAction("Save", self)
+
+        save_button = QToolButton(self)
+        save_button.setDefaultAction(save_action)
+
+        save_button.setMenu(self._create_save_menu())
+        save_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+
+        self.color_picker_mask_button = QToolButton(self)
+        self.color_picker_mask_button.setIcon(
+            get_icon_from_resources('optogenetic_mask_curator.icons', 'color_icon.png')
+        )
+        self.color_picker_mask_button.setText("Mask Color")
+        self.color_picker_mask_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        self.color_picker_mask_button.clicked.connect(self.open_color_picker_mask)
+
+        self.color_picker_contour_button = QToolButton(self)
+        self.color_picker_contour_button.setIcon(
+            get_icon_from_resources('optogenetic_mask_curator.icons', 'color_icon.png')
+        )
+        self.color_picker_contour_button.setText("Contour Color")
+        self.color_picker_contour_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        self.color_picker_contour_button.clicked.connect(self.open_color_picker_contour)
+
+        self.addWidget(save_button)
+        self.addWidget(self.color_picker_mask_button)
+        self.addWidget(self.color_picker_contour_button)
+
+    def _create_save_menu(self):
+        save_menu = QMenu("Save")
+        npy = QAction(self)
+        npy.setText("Save NPY")
+        npy.triggered.connect(lambda x: self.painter.save_image('npy'))
+        save_menu.addAction(npy)
+        
+        tif = QAction(self)
+        tif.setText("Save tif")
+        tif.triggered.connect(lambda x: self.painter.save_image('tif'))
+        save_menu.addAction(tif)
+
+        png = QAction(self)
+        png.setText("Save png")
+        png.triggered.connect(lambda x: self.painter.save_image('png'))
+        save_menu.addAction(png)
+        
+        jpg = QAction(self)
+        jpg.setText("Save jpg")
+        jpg.triggered.connect(lambda x: self.painter.save_image('jpg'))
+        save_menu.addAction(jpg)
+
+        return save_menu
+
+    def open_color_picker_mask(self):
+        color = QColorDialog.getColor()
+        if color.isValid():
+            self.painter.set_mask_color(color)
+
+    def open_color_picker_contour(self):
+        color = QColorDialog.getColor()
+        if color.isValid():
+            self.painter.set_contour_color(color)
