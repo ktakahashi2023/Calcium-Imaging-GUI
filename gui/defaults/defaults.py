@@ -3,7 +3,7 @@ from importlib import resources
 import yaml
 
 
-class GaborDefaults:
+class Defaults:
     def __init__(self, custom_file: str, factory_file: str):
         self.custom_file: str = custom_file
         self.factory_file: str = factory_file
@@ -13,14 +13,10 @@ class GaborDefaults:
 
     @property
     def defaults(self):
-        return {
-            "CAMERA_SAMPLING_RATE": self.CAMERA_SAMPLING_RATE,
-            "ANALOG_SAMPLING_RATE": self.ANALOG_SAMPLING_RATE,
-            "STIMULUS_LINE": self.STIMULUS_LINE,
-            "BLUE_LINE": self.BLUE_LINE,
-            "VIOLET_LINE": self.VIOLET_LINE,
-            "KERNEL_SMOOTHING_FACTOR": self.KERNEL_SMOOTHING_FACTOR
-        }
+        defaults = {}
+        for default_name in self.defaults_list:
+            defaults[default_name] = getattr(self, default_name)['default']
+        return defaults
 
     def load_settings(self):
 
@@ -29,15 +25,12 @@ class GaborDefaults:
         else:
             settings = self.load_yaml(self.package, self.factory_file)
 
+        self.defaults_list: list = []
         for key, value in settings.items():
+            self.defaults_list.append(key)
             setattr(self, key, value)
 
-    def load_yaml(self, package, file_name):
+    @staticmethod
+    def load_yaml(package, file_name):
         with resources.open_text(package, file_name) as file:
             return yaml.safe_load(file)
-
-
-gabor_defaults = GaborDefaults(
-    custom_file='experiment_parameters_custom.yaml',
-    factory_file='gabor_mapping_factory.yaml'
-)

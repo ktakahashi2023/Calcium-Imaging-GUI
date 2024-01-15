@@ -1,0 +1,76 @@
+ANALOG_SAMPLING_RATE:
+  decimals: null
+  default: 30
+  double: false
+  prefix: Analog sampling rate (Hz)
+  range:
+  - 0
+  - 10000
+BLUE_LINE:
+  decimals: null
+  default: 2
+  double: false
+  prefix: Blue line (index)
+  range:
+  - 0
+  - 5
+CAMERA_SAMPLING_RATE:
+  decimals: 2
+  default: 30.0
+  double: true
+  prefix: Camera sampling rate (Hz)
+  range: null
+KERNEL_SMOOTHING_FACTOR:
+  decimals: 2
+  default: 5.0
+  double: true
+  prefix: Kernel smoothing factor
+  range: null
+STIMULUS_BASELINE_DURATION:
+  decimals: 2
+  default: 3.0
+  double: true
+  prefix: Stimulus baseline duration (s)
+  range:
+  - 0.0
+  - 10.0
+STIMULUS_DISTANCE:
+  decimals: 2
+  default: 8.0
+  double: true
+  prefix: Stimulus distance (cm)
+  range:
+  - 1.0
+  - 50.0
+STIMULUS_FLICKER_FREQUENCY:
+  decimals: 2
+  default: 6.0
+  double: true
+  prefix: Stimulus flicker frequency (Hz)
+  range:
+  - 0.1
+  - 20.0
+STIMULUS_LINE:
+  decimals: null
+  default: 1
+  double: false
+  prefix: Stimulus line (index)
+  range:
+  - 0
+  - 5
+STIMULUS_SPEED:
+  decimals: 2
+  default: 16.0
+  double: true
+  prefix: Stimulus speed (cm/s)
+  range:
+  - 0.1
+  - 50.0
+VIOLET_LINE:
+  decimals: null
+  default: 3
+  double: false
+  prefix: Violet line (index)
+  range:
+  - 0
+  - 5

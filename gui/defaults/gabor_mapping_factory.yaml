@@ -1,6 +1,49 @@
-CAMERA_SAMPLING_RATE: 30
-ANALOG_SAMPLING_RATE: 1000
-STIMULUS_LINE: 1
-BLUE_LINE: 2
-VIOLET_LINE: 3
-KERNEL_SMOOTHING_FACTOR: 5
+CAMERA_SAMPLING_RATE:
+  default: 30
+  double: TRUE
+  prefix: Camera sampling rate (Hz)
+  range: null
+  decimals: 2
+
+ANALOG_SAMPLING_RATE:
+  default: 30
+  double: FALSE
+  prefix: Analog sampling rate (Hz)
+  range:
+    - 0
+    - 10000
+  decimals: null
+
+STIMULUS_LINE:
+  default: 1
+  double: FALSE
+  prefix: Stimulus line (index)
+  range:
+    - 0
+    - 5
+  decimals: null
+
+BLUE_LINE:
+  default: 2
+  double: FALSE
+  prefix: Blue line (index)
+  range:
+    - 0
+    - 5
+  decimals: null
+
+VIOLET_LINE:
+  default: 3
+  double: FALSE
+  prefix: Violet line (index)
+  range:
+    - 0
+    - 5
+  decimals: null
+
+KERNEL_SMOOTHING_FACTOR:
+  default: 5
+  double: TRUE
+  prefix: Kernel smoothing factor (int)
+  range: null
+  decimals: 2
