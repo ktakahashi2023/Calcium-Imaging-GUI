@@ -1,5 +1,7 @@
 CAMERA_SAMPLING_RATE:
   default: 30
+  dropdown: FALSE
+  numeric: TRUE
   double: TRUE
   prefix: Camera sampling rate (Hz)
   range: null
@@ -7,15 +9,17 @@ CAMERA_SAMPLING_RATE:
 
 ANALOG_SAMPLING_RATE:
   default: 1000
+  dropdown: FALSE
+  numeric: TRUE
   double: FALSE
   prefix: Analog sampling rate (Hz)
-  range:
-    - 0
-    - 10000
+  range: null
   decimals: null
 
 STIMULUS_LINE:
   default: 1
+  dropdown: FALSE
+  numeric: TRUE
   double: FALSE
   prefix: Stimulus line (index)
   range:
@@ -25,6 +29,8 @@ STIMULUS_LINE:
 
 BLUE_LINE:
   default: 2
+  dropdown: FALSE
+  numeric: TRUE
   double: FALSE
   prefix: Blue line (index)
   range:
@@ -34,6 +40,8 @@ BLUE_LINE:
 
 VIOLET_LINE:
   default: 3
+  dropdown: FALSE
+  numeric: TRUE
   double: FALSE
   prefix: Violet line (index)
   range:
@@ -43,6 +51,8 @@ VIOLET_LINE:
 
 KERNEL_SMOOTHING_FACTOR:
   default: 5
+  dropdown: FALSE
+  numeric: TRUE
   double: TRUE
   prefix: Kernel smoothing factor
   range: null
@@ -50,6 +60,8 @@ KERNEL_SMOOTHING_FACTOR:
 
 STIMULUS_DISTANCE:
   default: 15.0
+  dropdown: FALSE
+  numeric: TRUE
   double: TRUE
   prefix: Stimulus distance (cm)
   range:
@@ -59,6 +71,8 @@ STIMULUS_DISTANCE:
 
 STIMULUS_SPEED:
   default: 10.0
+  dropdown: FALSE
+  numeric: TRUE
   double: TRUE
   prefix: Stimulus speed (cm/s)
   range:
@@ -68,6 +82,8 @@ STIMULUS_SPEED:
 
 STIMULUS_FLICKER_FREQUENCY:
   default: 6.0
+  dropdown: FALSE
+  numeric: TRUE
   double: TRUE
   prefix: Stimulus flicker frequency (Hz)
   range:
@@ -77,6 +93,8 @@ STIMULUS_FLICKER_FREQUENCY:
 
 STIMULUS_BASELINE_DURATION:
   default: 3.0
+  dropdown: FALSE
+  numeric: TRUE
   double: TRUE
   prefix: Stimulus baseline duration (s)
   range:
@@ -86,6 +104,8 @@ STIMULUS_BASELINE_DURATION:
 
 STIMULUS_TARGET_FRAME_RATE:
   default: 60
+  dropdown: FALSE
+  numeric: TRUE
   double: TRUE
   prefix: Stimulus target frame rate (Hz)
   range: null
@@ -93,6 +113,8 @@ STIMULUS_TARGET_FRAME_RATE:
 
 STIMULUS_BAR_SQUARE_SIZE:
   default: 20
+  dropdown: FALSE
+  numeric: TRUE
   double: TRUE
   prefix: Stimulus bar square size (visual degrees)
   range: null
@@ -100,6 +122,8 @@ STIMULUS_BAR_SQUARE_SIZE:
 
 STIMULUS_BAR_SHORT_EDGE:
   default: 25
+  dropdown: FALSE
+  numeric: TRUE
   double: TRUE
   prefix: Stimulus bar short edge (visual degrees)
   range: null
@@ -107,6 +131,8 @@ STIMULUS_BAR_SHORT_EDGE:
 
 STIMULUS_DOWNSAMPLE_RATE:
   default: 5
+  dropdown: FALSE
+  numeric: TRUE
   double: FALSE
   prefix: Stimulus downsample rate
   range: null
@@ -114,6 +140,8 @@ STIMULUS_DOWNSAMPLE_RATE:
 
 STIMULUS_DISTANCE_FROM_MONITOR:
   default: 11
+  dropdown: FALSE
+  numeric: TRUE
   double: FALSE
   prefix: Distance from monitor (cm)
   range: null
@@ -121,6 +149,8 @@ STIMULUS_DISTANCE_FROM_MONITOR:
 
 STIMULUS_MONITOR_HEIGHT:
   default: 21
+  dropdown: FALSE
+  numeric: TRUE
   double: FALSE
   prefix: Stimulus monitor height (cm)
   range: null
@@ -128,6 +158,8 @@ STIMULUS_MONITOR_HEIGHT:
 
 STIMULUS_MONITOR_WIDTH:
   default: 36
+  dropdown: FALSE
+  numeric: TRUE
   double: FALSE
   prefix: Stimulus monitor width (cm)
   range: null
@@ -135,6 +167,8 @@ STIMULUS_MONITOR_WIDTH:
 
 STIMULUS_MONITOR_RESOLUTION_X:
   default: 1920
+  dropdown: FALSE
+  numeric: TRUE
   double: FALSE
   prefix: Stimulus resolution x (pixels)
   range: null
@@ -142,9 +176,31 @@ STIMULUS_MONITOR_RESOLUTION_X:
 
 STIMULUS_MONITOR_RESOLUTION_Y:
   default: 1080
+  dropdown: FALSE
+  numeric: TRUE
   double: FALSE
   prefix: Stimulus resolution y (pixels)
   range: null
   decimals: null
 
+COLORMAP_RANGE_MIN:
+  default: 20
+  dropdown: FALSE
+  numeric: TRUE
+  double: FALSE
+  prefix: Colormap min
+  range:
+    - 0
+    - 100
+  decimals: null
 
+COLORMAP_RANGE_MAX:
+  default: 40
+  dropdown: FALSE
+  numeric: TRUE
+  double: FALSE
+  prefix: Colormap max
+  range:
+    - 0
+    - 100
+  decimals: null

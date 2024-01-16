@@ -4,12 +4,13 @@ import sys
 from pathlib import Path
 
 import yaml
-from PyQt6.QtWidgets import QDialog, QPushButton, QDoubleSpinBox, QSpinBox, QGridLayout, QVBoxLayout
+from PyQt6.QtWidgets import QDialog, QPushButton, QDoubleSpinBox, QSpinBox, QVBoxLayout
 
 from .defaults import Defaults
 
 
 class DefaultsDialog(QDialog):
+
     def __init__(self, parent: object, gabor_or_retinotopy: str):
         super().__init__(parent)
         self._widget_list: list | None = None
@@ -29,13 +30,16 @@ class DefaultsDialog(QDialog):
             factory_file=self.factory_file
         )
 
+        self._box_dropdown_list: list = []
+        self._widget_list: list = []
+
         self.setup_widgets()
         self.setup_layout()
 
     def setup_widgets(self):
-        self._widget_list: list = []
-        for default in self.defaults.defaults_list:
+        for default in self.defaults._defaults_list:
             attr = getattr(self.defaults, default)
+
             if attr['double']:
                 box = QDoubleSpinBox()
             else:
@@ -103,7 +107,7 @@ class DefaultsDialog(QDialog):
 
         new_defaults = {}
 
-        for default in self.defaults.defaults_list:
+        for default in self.defaults._defaults_list:
             attr = getattr(self.defaults, default)
             attr['default'] = getattr(self, default).value()
             new_defaults[default] = attr

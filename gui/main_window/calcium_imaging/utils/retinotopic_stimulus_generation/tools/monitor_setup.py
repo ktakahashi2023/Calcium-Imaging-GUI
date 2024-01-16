@@ -6,7 +6,7 @@ Notes
 """
 import numpy as np
 import matplotlib.pyplot as plt
-from .tools import image_analysis as ia
+from gui.main_window.calcium_imaging.utils.retinotopic_stimulus_generation.tools import image_analysis as ia
 
 
 class Monitor(object):

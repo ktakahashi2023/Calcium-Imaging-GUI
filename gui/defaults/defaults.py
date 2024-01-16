@@ -4,6 +4,9 @@ import yaml
 
 
 class Defaults:
+    _defaults_list: list = []
+    _defaults_dropdown_list: list = []
+
     def __init__(self, custom_file: str, factory_file: str):
         self.custom_file: str = custom_file
         self.factory_file: str = factory_file
@@ -14,7 +17,7 @@ class Defaults:
     @property
     def defaults(self):
         defaults = {}
-        for default_name in self.defaults_list:
+        for default_name in self._defaults_list:
             defaults[default_name] = getattr(self, default_name)['default']
         return defaults
 
@@ -25,9 +28,11 @@ class Defaults:
         else:
             settings = self.load_yaml(self.package, self.factory_file)
 
-        self.defaults_list: list = []
         for key, value in settings.items():
-            self.defaults_list.append(key)
+            if value['dropdown']:
+                self._defaults_dropdown_list.append(key)
+            else:
+                self._defaults_list.append(key)
             setattr(self, key, value)
 
     @staticmethod

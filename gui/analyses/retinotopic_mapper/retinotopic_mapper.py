@@ -195,6 +195,8 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
             stack_time_aligned.append(stack_loop)
             del stack_loop
 
+        print(list(map(lambda x: x.shape, stack_time_aligned)))
+
         self.stack_time_aligned = np.concatenate(stack_time_aligned, axis=0)
 
         stimon_info = np.concatenate(stimon_info, axis=0)

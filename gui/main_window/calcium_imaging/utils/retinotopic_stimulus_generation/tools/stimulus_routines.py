@@ -9,8 +9,8 @@ import tifffile as tf
 import random
 import time
 import h5py
-from .tools import image_analysis as ia
-from .tools import file_tools as ft
+from gui.main_window.calcium_imaging.utils.retinotopic_stimulus_generation.tools import image_analysis as ia
+from gui.main_window.calcium_imaging.utils.retinotopic_stimulus_generation.tools import file_tools as ft
 
 
 def in_hull(p, hull):
@@ -732,10 +732,6 @@ class UniformContrast(Stim):
 
             full_seq[i] = curr_FC_seq
 
-            if i in range(0, len(self.frames), len(self.frames) / 10):
-                print('Generating numpy sequence: ' +
-                       str(int(100 * (i + 1) / len(self.frames))) + '%')
-
         mondict = dict(self.monitor.__dict__)
         indicator_dict = dict(self.indicator.__dict__)
         indicator_dict.pop('monitor')
@@ -1210,10 +1206,6 @@ class FlashingCircle(Stim):
                         indicator_width_min:indicator_width_max] = curr_frame[1]
 
             full_seq[i] = curr_FC_seq
-
-            if i in range(0, len(self.frames), int(len(self.frames) / 10)):
-                print('Generating numpy sequence: '
-                       + str(int(100 * (i + 1) / len(self.frames))) + '%')
 
         mondict = dict(self.monitor.__dict__)
         indicator_dict = dict(self.indicator.__dict__)
@@ -1706,10 +1698,6 @@ class SparseNoise(Stim):
             # add sync square for photodiode
             full_seq[i, indicator_height_min:indicator_height_max,
                         indicator_width_min:indicator_width_max] = curr_frame[3]
-
-            if i in range(0, len(self.frames), int(len(self.frames) / 10)):
-                print('Generating numpy sequence: ' +
-                       str(int(100 * (i + 1) / len(self.frames))) + '%')
 
         # generate log dictionary
         mondict = dict(self.monitor.__dict__)
@@ -2792,10 +2780,6 @@ class DriftingGratingCircle(Stim):
             # add sync square for photodiode
             mov[i, indicator_height_min:indicator_height_max,
             indicator_width_min:indicator_width_max] = curr_frame[-1]
-
-            if i in range(0, len(self.frames), len(self.frames) / 10):
-                print('Generating numpy sequence: ' +
-                       str(int(100 * (i + 1) / len(self.frames))) + '%')
 
         # generate log dictionary
         mondict = dict(self.monitor.__dict__)
@@ -4114,9 +4098,6 @@ class KSstim(Stim):
             indicator_width_min:indicator_width_max] = curr_frame[3]
 
             full_seq[i] = curr_NM_seq
-
-            if i in range(0, len(self.frames), int(len(self.frames) / 10)):
-                print('Generating numpy sequence: ' + str(int(100 * (i + 1) / len(self.frames))) + '%')
 
         mondict = dict(self.monitor.__dict__)
         indicator_dict = dict(self.indicator.__dict__)

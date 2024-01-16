@@ -5,8 +5,8 @@ saved in the log pkl files.
 '''
 
 import numpy as np
-from .tools import file_tools as ft
-from .tools import generic_tools as gt
+from gui.main_window.calcium_imaging.utils.retinotopic_stimulus_generation.tools import file_tools as ft
+from gui.main_window.calcium_imaging.utils.retinotopic_stimulus_generation.tools import generic_tools as gt
 
 
 class DisplayLogAnalyzer(object):

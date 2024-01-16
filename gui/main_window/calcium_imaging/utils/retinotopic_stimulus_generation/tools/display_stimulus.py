@@ -14,11 +14,11 @@ import datetime
 import numpy as np
 import matplotlib.pyplot as plt
 import time
-from .tools import file_tools as ft
+from gui.main_window.calcium_imaging.utils.retinotopic_stimulus_generation.tools import file_tools as ft
 import tifffile as tf
 
 try:
-    from .tools.IO import nidaq as iodaq
+    from gui.main_window.calcium_imaging.utils.retinotopic_stimulus_generation.tools.IO import nidaq as iodaq
 except Exception as e:
     print(e)
 

@@ -1,5 +1,7 @@
 CAMERA_SAMPLING_RATE:
   default: 30
+  dropdown: FALSE
+  numeric: FALSE
   double: TRUE
   prefix: Camera sampling rate (Hz)
   range: null
@@ -7,15 +9,17 @@ CAMERA_SAMPLING_RATE:
 
 ANALOG_SAMPLING_RATE:
   default: 1000
+  dropdown: FALSE
+  numeric: TRUE
   double: FALSE
   prefix: Analog sampling rate (Hz)
-  range:
-    - 0
-    - 10000
+  range: null
   decimals: null
 
 STIMULUS_LINE:
   default: 1
+  dropdown: FALSE
+  numeric: FALSE
   double: FALSE
   prefix: Stimulus line (index)
   range:
@@ -25,6 +29,8 @@ STIMULUS_LINE:
 
 BLUE_LINE:
   default: 2
+  dropdown: FALSE
+  numeric: FALSE
   double: FALSE
   prefix: Blue line (index)
   range:
@@ -34,6 +40,8 @@ BLUE_LINE:
 
 VIOLET_LINE:
   default: 3
+  dropdown: FALSE
+  numeric: FALSE
   double: FALSE
   prefix: Violet line (index)
   range:
@@ -43,7 +51,31 @@ VIOLET_LINE:
 
 KERNEL_SMOOTHING_FACTOR:
   default: 5
+  dropdown: FALSE
+  numeric: FALSE
   double: TRUE
   prefix: Kernel smoothing factor (int)
   range: null
   decimals: 2
+
+COLORMAP_RANGE_MIN:
+  default: 20
+  dropdown: FALSE
+  numeric: TRUE
+  double: FALSE
+  prefix: Colormap min
+  range:
+    - 0
+    - 100
+  decimals: null
+
+COLORMAP_RANGE_MAX:
+  default: 40
+  dropdown: FALSE
+  numeric: TRUE
+  double: FALSE
+  prefix: Colormap max
+  range:
+    - 0
+    - 100
+  decimals: null
