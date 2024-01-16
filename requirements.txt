@@ -1,5 +1,8 @@
 screeninfo
 PyQt6
+qt-material
+pyFirmata
+flatbuffers
 seaborn
 matplotlib
 numpy
@@ -18,5 +21,4 @@ pyserial
 attrdict3
 wxPython
 psychopy
-
-widefield_analysis
+PyDAQmx

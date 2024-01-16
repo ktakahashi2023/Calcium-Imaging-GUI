@@ -193,11 +193,15 @@ class CalciumImaging(
         self.stack_time_aligned, self.grand_average_stack = self._time_align_stack(results)
 
         self.export_npy_movie(suppress_open_window=True)
-        self.export_avi_movie(suppress_open_window=True)
+        self.export_avi_movie(
+            suppress_open_window=True,
+            camera_sampling_rate=camera_sampling_rate
+        )
 
         self._export_avi_movie(
             to_save=self.stack_watershed_segmented,
             path=os.path.join(self.directories['save_directory'], f"watershed_active_region.avi"),
+            camera_sampling_rate=camera_sampling_rate
         )
 
         # handle stimon info

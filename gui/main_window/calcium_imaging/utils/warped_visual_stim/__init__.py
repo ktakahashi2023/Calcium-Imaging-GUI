@@ -1,9 +1,6 @@
-import os
-__version__ = '3.0.1'
-
-def test():
-    import pytest
-    curr_dir = os.path.dirname(os.path.realpath(__file__))
-    test_dir = os.path.join(curr_dir, 'test')
-    test_dir = test_dir.replace('\\', '/')
-    pytest.main(test_dir)
+# this code was taken from the acquisition script to include the
+# sweep into the GUI
+from .display_log_analysis import DisplayLogAnalyzer
+from .display_stimulus import DisplaySequence
+from .monitor_setup import Monitor, Indicator
+from .stimulus_routines import KSstim

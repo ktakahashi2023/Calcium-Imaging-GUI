@@ -6,7 +6,7 @@ CAMERA_SAMPLING_RATE:
   decimals: 2
 
 ANALOG_SAMPLING_RATE:
-  default: 30
+  default: 1000
   double: FALSE
   prefix: Analog sampling rate (Hz)
   range:

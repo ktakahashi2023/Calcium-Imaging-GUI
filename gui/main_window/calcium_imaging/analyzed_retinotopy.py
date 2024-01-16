@@ -19,12 +19,12 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.analyses import RetinotopicMapper
-from retinotopic_mapping_acquisition.src.stim.bar_mapping.WarpedVisualStim.MonitorSetup import Indicator
-from retinotopic_mapping_acquisition.src.stim.bar_mapping.WarpedVisualStim.StimulusRoutines import KSstim
+from .utils.warped_visual_stim import Indicator
+from .utils.warped_visual_stim import KSstim
 
 from .utils.video_data_manager import to_video_manager
 from .utils.video_data_manager import VideoDataManager
-from .utils.warped_visual_stim.MonitorSetup import Monitor as WarpedMonitor
+from .utils.warped_visual_stim.monitor_setup import Monitor as WarpedMonitor
 
 from ...icons import get_icon_from_resources
 from ...constants import video_player_constants

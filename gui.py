@@ -10,7 +10,7 @@ from qt_material import apply_stylesheet
 # TODO debug arduino listener
 
 if __name__ == '__main__':
-    os.chdir(r"C:\ci_dev\maja_folder")
+    os.chdir(r"C:\data\uva\calcium_imaging")
     app = QApplication(sys.argv)
     apply_stylesheet(app, theme='dark_blue.xml')
     ex = ArcIntrepidImaging()
