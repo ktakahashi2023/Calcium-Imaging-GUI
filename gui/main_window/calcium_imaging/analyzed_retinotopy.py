@@ -1,7 +1,10 @@
 import os
 
+import yaml
 import numpy as np
 import numpy.typing as npt
+
+import pandas as pd
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QMouseEvent, QPixmap
 from PyQt6.QtWidgets import (
@@ -16,8 +19,13 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.analyses import RetinotopicMapper
+from retinotopic_mapping_acquisition.src.stim.bar_mapping.WarpedVisualStim.MonitorSetup import Indicator
+from retinotopic_mapping_acquisition.src.stim.bar_mapping.WarpedVisualStim.StimulusRoutines import KSstim
+
 from .utils.video_data_manager import to_video_manager
 from .utils.video_data_manager import VideoDataManager
+from .utils.warped_visual_stim.MonitorSetup import Monitor as WarpedMonitor
+
 from ...icons import get_icon_from_resources
 from ...constants import video_player_constants
 
@@ -31,6 +39,11 @@ class PngHandler(QLabel):
 
 
 class AnalyzedRetinotopyWidget(QWidget):
+    video: VideoDataManager
+    window: QWidget
+    playback_controls: QDockWidget
+    retinotopic_info: pd.DataFrame
+
     def __init__(self):
         super().__init__()
 
@@ -38,17 +51,22 @@ class AnalyzedRetinotopyWidget(QWidget):
 
         to_video, frame_status_file, folder_name = to_video_manager(stack_time_aligned, RetinotopicMapper, self)
 
-        self.video = VideoDataManager(
+        self.video: VideoDataManager = VideoDataManager(
             to_video=to_video,
             frame_status_file=frame_status_file,
             sweep_map=None  # temporary
         )
 
-#        self.sign_map = PngHandler(sign_map)
+        with open(os.path.join(to_video, "retinotopic_info.yaml"), 'r') as file:
+            self.retinotopic_info: dict = yaml.safe_load(file)
 
-        self.window = self.create_window()
+        self.generate_retinotopic_map()
 
-        self.playback_controls = PlaybackControlsWidget(
+        # self.sign_map = PngHandler(sign_map)
+
+        self.window: QWidget = self.create_window()
+
+        self.playback_controls: QWidget = PlaybackControlsWidget(
             video_duration=self.video.stack.duration(),
             speed_menu_button=self.video.speed_menu,
         )
@@ -97,10 +115,49 @@ class AnalyzedRetinotopyWidget(QWidget):
             f"{time['minutes']:02d}:{time['seconds']:02d}:{time['milliseconds']:03d}"
         )
 
-    def load_retinotopic_info(self, folder: str) -> tuple[npt.NDArray, npt.NDArray]:
-#        sweep_map = np.load(os.path.join(folder, "sweep_map.avi"))
-        sign_map = os.path.join(folder, "sign_map.png")
-        return sign_map
+    def generate_retinotopic_map(self):
+        flicker_frame: float =\
+            self.retinotopic_info['STIMULUS_TARGET_FRAME_RATE'] / self.retinotopic_info['STIMULUS_FLICKER_FREQUENCY']
+        flicker_frame: int = int(np.rint(flicker_frame))
+
+        step_width = self.retinotopic_info['STIMULUS_SPEED'] / self.retinotopic_info['STIMULUS_TARGET_FRAME_RATE']
+
+        monitor = WarpedMonitor(
+            dis=self.retinotopic_info['STIMULUS_DISTANCE_FROM_MONITOR'],
+            resolution=[self.retinotopic_info['STIMULUS_MONITOR_RESOLUTION_Y'], self.retinotopic_info['STIMULUS_MONITOR_RESOLUTION_X']],
+            mon_width_cm=self.retinotopic_info['STIMULUS_MONITOR_WIDTH'],
+            mon_height_cm=self.retinotopic_info['STIMULUS_MONITOR_HEIGHT'],
+            center_coordinates=(0, 0),
+            refresh_rate=self.retinotopic_info['STIMULUS_TARGET_FRAME_RATE'],
+            downsample_rate=self.retinotopic_info['STIMULUS_DOWNSAMPLE_RATE'],
+        )
+
+        indicator = Indicator(
+            monitor=monitor,
+            width_cm=1,
+            height_cm=1,
+            position="northeast",
+            is_sync=True,
+            freq=1,
+        )
+
+        stimuli: list = []
+        for direction in self.retinotopic_info['directions']:
+            stimulus = KSstim(
+                coordinate="degree",
+                direction=direction,
+                monitor=monitor,
+                indicator=indicator,
+                pregap_dur=0,
+                postgap_dur=0,
+                square_size=self.retinotopic_info['STIMULUS_BAR_SQUARE_SIZE'],
+                sweep_width=self.retinotopic_info['STIMULUS_BAR_SHORT_EDGE'],
+                flicker_frame=flicker_frame,
+                step_width=step_width,
+            ).generate_movie()
+            stimuli.append(stimulus)
+
+        stimuli: npt.NDarray = np.concatenate(list(map(lambda x: x[0], stimuli)), axis=0)
 
 
 class MenuButton(QPushButton):

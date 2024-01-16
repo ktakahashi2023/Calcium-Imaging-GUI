@@ -136,7 +136,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
         return None
 
-    def generate_maps_gui(self, process_stack_callback: callable):
+    def generate_maps_gui(self, process_stack_callback: callable) -> None | list[str]:
         paths: list[str] = list(self._get_filepaths(self.directories.get('mixed'), return_filename=True))
         path_stimuli = self.files_wfield_stimuli_alignment(paths, self.flip_info.groupby('trial_start'))
 
@@ -178,6 +178,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
         stack_time_aligned: list = []
         stimon_info: list = []
+        direction_order: list = []
         for key, item in stack.items():
             stack_loop, self.magnitude_map[key], self.phase_map[key], self.smoothed_phase_map[key], stimon_on_loop = (
                 self._process_by_direction(
@@ -188,8 +189,9 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
                     return_stimon_info=True
                 )
             )
-            stimon_info.append(stimon_on_loop)
 
+            direction_order.append(key)
+            stimon_info.append(stimon_on_loop)
             stack_time_aligned.append(stack_loop)
             del stack_loop
 
@@ -210,7 +212,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
         self.sign_map = self._generate_phase_map(self.smoothed_phase_map, phase_map_smoothing_factor)
 
-        return None
+        return direction_order
 
     def _process_by_direction(
             self,

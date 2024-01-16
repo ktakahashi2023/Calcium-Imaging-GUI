@@ -8,7 +8,6 @@ import tifffile
 from scipy.io import savemat
 
 
-
 class ExportMixin:
     """Mixin for exporting data to various formats."""
     def __init__(self):

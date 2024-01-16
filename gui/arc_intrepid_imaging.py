@@ -17,6 +17,15 @@ from .menu_bar import MainWindowMenuBar
 
 
 class ArcIntrepidImaging(QMainWindow):
+    retinotopic_analyses_data: None
+    gabor_analyses_data: None
+    welcoming_central_widget: object
+    gabor_mapping_widget: object
+    analyzed_gabor_widget: object
+    arduino_logger_widget: object
+    analyzed_retinotopy_widget: object
+    retinotopic_mapping_widget: object
+
     def __init__(self):
         super().__init__()
 
@@ -29,7 +38,7 @@ class ArcIntrepidImaging(QMainWindow):
                 'uva_icon.png')
         )
         )
-        self.menu_bar = MainWindowMenuBar()
+        self.menu_bar: object = MainWindowMenuBar()
         self.setMenuBar(self.menu_bar)
         self.menu_bar.files_menu.main_action.triggered.connect(self.back_to_main)
         self.menu_bar.files_menu.close_program_action.triggered.connect(self.close)
@@ -51,8 +60,8 @@ class ArcIntrepidImaging(QMainWindow):
         self.retinotopic_mapping_widget = RetinotopicMapping()
         # self.MaskProjectorWidget = MaskProjectorWidget()
 
-        self.gabor_analyses_data = None
-        self.retinotopic_analyses_data = None
+        self.gabor_analyses_data: None = None
+        self.retinotopic_analyses_data: None = None
 
         self.welcoming_central_widget.button_open_gabor_mapping.clicked.connect(
             self.open_gabor_mapping
@@ -129,7 +138,7 @@ class ArcIntrepidImaging(QMainWindow):
 
     def open_analyzed_retinotopy(self):
         self.analyzed_retinotopy_widget.init_visualization(
-            stack_time_aligned=self.retinotopic_analyses_data
+            stack_time_aligned=self.retinotopic_analyses_data,
         )
         self.setCentralWidget(self.analyzed_retinotopy_widget.window)
         self.addDockWidget(

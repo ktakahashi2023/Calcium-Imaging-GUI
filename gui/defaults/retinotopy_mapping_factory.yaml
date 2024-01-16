@@ -83,3 +83,68 @@ STIMULUS_BASELINE_DURATION:
     - 0.0
     - 10.0
   decimals: 2
+
+STIMULUS_TARGET_FRAME_RATE:
+  default: 60
+  double: TRUE
+  prefix: Stimulus target frame rate (Hz)
+  range: null
+  decimals: 2
+
+STIMULUS_BAR_SQUARE_SIZE:
+  default: 20
+  double: TRUE
+  prefix: Stimulus bar square size (visual degrees)
+  range: null
+  decimals: 2
+
+STIMULUS_BAR_SHORT_EDGE:
+  default: 25
+  double: TRUE
+  prefix: Stimulus bar short edge (visual degrees)
+  range: null
+  decimals: 2
+
+STIMULUS_DOWNSAMPLE_RATE:
+  default: 5
+  double: FALSE
+  prefix: Stimulus downsample rate
+  range: null
+  decimals: null
+
+STIMULUS_DISTANCE_FROM_MONITOR:
+  default: 11
+  double: FALSE
+  prefix: Distance from monitor (cm)
+  range: null
+  decimals: null
+
+STIMULUS_MONITOR_HEIGHT:
+  default: 21
+  double: FALSE
+  prefix: Stimulus monitor height (cm)
+  range: null
+  decimals: null
+
+STIMULUS_MONITOR_WIDTH:
+  default: 36
+  double: FALSE
+  prefix: Stimulus monitor width (cm)
+  range: null
+  decimals: null
+
+STIMULUS_MONITOR_RESOLUTION_X:
+  default: 1920
+  double: FALSE
+  prefix: Stimulus resolution x (pixels)
+  range: null
+  decimals: null
+
+STIMULUS_MONITOR_RESOLUTION_Y:
+  default: 1080
+  double: FALSE
+  prefix: Stimulus resolution y (pixels)
+  range: null
+  decimals: null
+
+

@@ -10,9 +10,10 @@ from qt_material import apply_stylesheet
 # TODO debug arduino listener
 
 if __name__ == '__main__':
-    os.chdir(r"Z:\WidefieldImager-master\Data")
+    os.chdir(r"C:\ci_dev\maja_folder")
     app = QApplication(sys.argv)
     apply_stylesheet(app, theme='dark_blue.xml')
     ex = ArcIntrepidImaging()
     ex.show()
     sys.exit(app.exec())
+
