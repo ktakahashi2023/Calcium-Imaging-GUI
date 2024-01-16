@@ -83,24 +83,24 @@ class ExportMixin:
 
         root, save_path = self._save_path_check(path=path,  format='avi')
 
-        # fourcc = cv2.VideoWriter_fourcc(*'XVID')
-        # out = cv2.VideoWriter(
-        #     save_path,
-        #     fourcc,
-        #     camera_sampling_rate,
-        #     (to_save.shape[2], to_save.shape[1])
-        # )
-        #
-        # out.set(cv2.CAP_PROP_FFMPEG_INIT_OUTPUT, 1)
-        # out.set(cv2.CAP_PROP_FFMPEG_ANALYZEDURATION, 10000000)  # Adjust the value as needed
-        # out.set(cv2.CAP_PROP_FFMPEG_PROBESIZE, 10000000)
-        #
-        # for idx, frame in enumerate(to_save):
-        #     out.write(frame)
-        #
-        # out.release()
+        try:
+            fourcc = cv2.FOURCC('I', 'Y', 'U', 'V')
+        except AttributeError:
+            fourcc = cv2.VideoWriter_fourcc(*'IYUV')
 
-        # movie(to_save).save(save_path, compress=0, to32=True, experimenter='arc-intrepid')
+        maxmov = np.nanpercentile(to_save[::max(1, len(to_save) // 100)], 99.75)
+
+        minmov = np.nanpercentile(to_save[::max(1, len(to_save) // 100)], 1)
+
+        data = 255 * (to_save - minmov) / (maxmov - minmov)
+        np.clip(data, 0, 255, data)
+        data = data.astype(np.uint8)
+
+        out = cv2.VideoWriter(save_path, fourcc, camera_sampling_rate, (data.shape[2], data.shape[1]), isColor=True)
+        for d in data:
+            out.write(cv2.cvtColor(d, cv2.COLOR_GRAY2BGR))
+
+        out.release()
 
         return root, save_path
 
