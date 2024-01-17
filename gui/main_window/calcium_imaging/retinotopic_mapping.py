@@ -15,6 +15,7 @@ class RetinotopicMapping(QWidget):
         self.setObjectName("RetinotopicMappingWidget")
 
     def start_analyses(self, ttl_directory: str, wfield_directory: str, experiment_parameters: dict):
+
         retinotopic_mapping = RetinotopicMapper(
             ttl_directory=ttl_directory,
             wfield_directory=wfield_directory,
@@ -28,7 +29,7 @@ class RetinotopicMapping(QWidget):
 
         progress_dialog = AnalysisProgressDialog(self, "Retinotopic Mapping Analyzes")
 
-        direction_order = retinotopic_mapping.generate_maps_gui(process_stack_callback=progress_dialog.update_progress)
+        direction = retinotopic_mapping.generate_maps_gui(process_stack_callback=progress_dialog.update_progress)
 
         stim_gen = RetinotopicStimulusGeneration(
             save_directory=os.path.join(wfield_directory, 'save_directory'),
@@ -40,13 +41,13 @@ class RetinotopicMapping(QWidget):
             distance_from_monitor=experiment_parameters['STIMULUS_DISTANCE_FROM_MONITOR'],
             monitor_height=experiment_parameters['STIMULUS_MONITOR_HEIGHT'],
             monitor_width=experiment_parameters['STIMULUS_MONITOR_WIDTH'],
-            sweep_width=experiment_parameters['STIMULUS_BAR_SHORT_EDGE'],
+            bar_short_edge=experiment_parameters['STIMULUS_BAR_SHORT_EDGE'],
             monitor_resolution_x=experiment_parameters['STIMULUS_MONITOR_RESOLUTION_X'],
             monitor_resolution_y=experiment_parameters['STIMULUS_MONITOR_RESOLUTION_Y'],
-            directions=direction_order
+            directions=direction['order']
         )
 
-        stim_gen.generate_retinotopic_map()
+        stim_gen.generate_retinotopic_map(direction['length'], direction['height'], direction['width'])
 
         if progress_dialog.wasCanceled():
             return False

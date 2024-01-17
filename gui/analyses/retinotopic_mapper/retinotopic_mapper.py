@@ -136,7 +136,24 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
         return None
 
-    def generate_maps_gui(self, process_stack_callback: callable) -> None | list[str]:
+    def generate_maps_gui(self, process_stack_callback: callable) -> None | dict:
+        """
+        This function is called within the gui to generate retinotopic maps.
+
+        Parameters
+        ----------
+        process_stack_callback
+
+        Returns
+        -------
+        None | dict
+        if it returns a dict, the dict contains the order of the directions presented during retinotopy
+        acquisition and the length of the arrays for each direction. They will be used later
+        to generate the retinotopic stimulus of a length that is the same as the length of the
+        processed stack of images.
+
+        """
+
         paths: list[str] = list(self._get_filepaths(self.directories.get('mixed'), return_filename=True))
         path_stimuli = self.files_wfield_stimuli_alignment(paths, self.flip_info.groupby('trial_start'))
 
@@ -195,7 +212,9 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
             stack_time_aligned.append(stack_loop)
             del stack_loop
 
-        print(list(map(lambda x: x.shape, stack_time_aligned)))
+        direction_length = list(map(lambda x: x.shape[0], stack_time_aligned))
+        height = stack_time_aligned[0].shape[1]
+        width = stack_time_aligned[0].shape[2]
 
         self.stack_time_aligned = np.concatenate(stack_time_aligned, axis=0)
 
@@ -203,7 +222,6 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
         np.save(os.path.join(self.directories['save_directory'], 'stimon_info.npy'), stimon_info)
 
-        # exporting files for visualization
         self.export_npy_movie(suppress_open_window=True)
         self.export_avi_movie(suppress_open_window=True)
 
@@ -214,7 +232,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
         self.sign_map = self._generate_phase_map(self.smoothed_phase_map, phase_map_smoothing_factor)
 
-        return direction_order
+        return dict(order=direction_order, length=direction_length, height=height, width=width)
 
     def _process_by_direction(
             self,

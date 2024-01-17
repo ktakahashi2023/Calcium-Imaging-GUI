@@ -28,7 +28,7 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
             self,
             to_video: any,
             frame_status_file: str,
-            sweep_map: str = None,
+            retinotopic_stimulus: str = None,
     ):
         super().__init__()
 
@@ -54,12 +54,12 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
 
         self.frame_status = np.load(frame_status_file)
 
-        self.sweep_map = None
+        self.retinotopic_stimulus = None
 
         self.watershed = WatershedPlayer(watershed, f"Temptative Mask")
 
-        if sweep_map is not None:
-            self.sweep_map = SweepMapPlayer(sweep_map)
+        if retinotopic_stimulus is not None:
+            self.retinotopic_stimulus = SweepMapPlayer(retinotopic_stimulus)
         else:
             pass
 
@@ -102,15 +102,15 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
         self.stack.setPlaybackRate(speed)
         self.watershed.setPlaybackRate(speed)
 
-        if self.sweep_map is not None:
-            self.sweep_map.setPlaybackRate(speed)
+        if self.retinotopic_stimulus is not None:
+            self.retinotopic_stimulus.setPlaybackRate(speed)
 
     def play(self):
         self.stack.play()
 
         self.watershed.play()
-        if self.sweep_map is not None:
-            self.sweep_map.play()
+        if self.retinotopic_stimulus is not None:
+            self.retinotopic_stimulus.play()
 
         current_frame = self.calculate_current_frame()
         if current_frame < len(self.frame_status):
@@ -120,8 +120,8 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
         self.stack.pause()
         self.watershed.pause()
 
-        if self.sweep_map is not None:
-            self.sweep_map.pause()
+        if self.retinotopic_stimulus is not None:
+            self.retinotopic_stimulus.pause()
 
         current_frame = self.calculate_current_frame()
         if current_frame < len(self.frame_status):
@@ -132,8 +132,8 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
 
         self.watershed.setPosition(current_position)
 
-        if self.sweep_map is not None:
-            self.sweep_map.setPosition(current_position)
+        if self.retinotopic_stimulus is not None:
+            self.retinotopic_stimulus.setPosition(current_position)
 
         current_frame = self.calculate_current_frame()
         if current_frame < len(self.frame_status):
@@ -144,8 +144,8 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
 
         self.watershed.setPosition(slider_position)
 
-        if self.sweep_map is not None:
-            self.sweep_map.setPosition(slider_position)
+        if self.retinotopic_stimulus is not None:
+            self.retinotopic_stimulus.setPosition(slider_position)
 
         current_frame = self.calculate_current_frame()
         if current_frame < len(self.frame_status):

@@ -21,6 +21,9 @@ from gui.analyses import RetinotopicMapper
 
 from .utils.video_data_manager import to_video_manager
 from .utils.video_data_manager import VideoDataManager
+from .utils.video_data_manager.players import ColorMapPlayer
+
+from ...defaults.defaults_dialog import DefaultsDialog
 
 from ...icons import get_icon_from_resources
 from ...constants import video_player_constants
@@ -32,79 +35,6 @@ class PngHandler(QLabel):
         pixmap = QPixmap(image_path)
 
         self.setPixmap(pixmap)
-
-
-class AnalyzedRetinotopyWidget(QWidget):
-    video: VideoDataManager
-    window: QWidget
-    playback_controls: QDockWidget
-    retinotopic_info: pd.DataFrame
-
-    def __init__(self):
-        super().__init__()
-
-    def init_visualization(self, stack_time_aligned: any):
-
-        to_video, frame_status_file, folder_name = to_video_manager(stack_time_aligned, RetinotopicMapper, self)
-
-        self.video: VideoDataManager = VideoDataManager(
-            to_video=to_video,
-            frame_status_file=frame_status_file,
-            sweep_map=None  # temporary
-        )
-
-        # self.sign_map = PngHandler(sign_map)
-
-        self.window: QWidget = self.create_window()
-
-        self.playback_controls: QWidget = PlaybackControlsWidget(
-            video_duration=self.video.stack.duration(),
-            speed_menu_button=self.video.speed_menu,
-        )
-
-        self.playback_controls.slider.sliderMoved.connect(self.video.set_video_position)
-        self.video.stack.positionChanged.connect(self.playback_controls.slider.setValue)
-        self.playback_controls.play_button.clicked.connect(self.video.toggle_playback)
-
-        self.video.timer.timeout.connect(self.update_timer_widgets)
-        self.video.timer.start(1)
-
-        self.playback_controls.dimensions_label.setText(
-            f"Width x Height:\n{self.video.stack.width}x{self.video.stack.height}"
-        )
-        self.playback_controls.folder_name_label.setText(
-            f"File:\n{folder_name}"
-        )
-
-    def create_window(self) -> QWidget:
-        window = QWidget()
-        layout = QGridLayout()
-
-        main_splitter = QSplitter(Qt.Orientation.Horizontal)
-
-        main_splitter.addWidget(self.video.stack.video_widget)
-
-        second_splitter = QSplitter(Qt.Orientation.Vertical)
-        # second_splitter.addWidget(self.video.sweep_map)
-        second_splitter.addWidget(self.video.watershed.video_widget)
-        #second_splitter.addWidget(self.sign_map)
-
-        main_splitter.addWidget(second_splitter)
-
-        layout.addWidget(main_splitter, 0, 0, 1, 2)
-
-        layout.setColumnStretch(0, video_player_constants.STACK_WATERSHED_RATIO)
-        layout.setColumnStretch(1, 1)
-
-        window.setLayout(layout)
-        return window
-
-    def update_timer_widgets(self):
-        time: dict[str, np.float32] = self.video.calculate_current_time()
-        self.playback_controls.frame_label.setText(f"Frame: {self.video.calculate_current_frame():04d}")
-        self.playback_controls.timer_label.setText(
-            f"{time['minutes']:02d}:{time['seconds']:02d}:{time['milliseconds']:03d}"
-        )
 
 
 class MenuButton(QPushButton):
@@ -179,3 +109,103 @@ class PlaybackControlsWidget(QDockWidget):
         window.setLayout(layout)
 
         self.setWidget(window)
+
+
+class AnalyzedRetinotopyWidget(QWidget):
+    video: VideoDataManager
+    window: QWidget
+    playback_controls: QDockWidget
+    retinotopic_info: pd.DataFrame
+    color_map_player: ColorMapPlayer
+
+    def __init__(self):
+        super().__init__()
+
+    def init_visualization(self, stack_time_aligned: any):
+
+        to_video, frame_status_file, folder_name = to_video_manager(stack_time_aligned, RetinotopicMapper, self)
+
+        self.video: VideoDataManager = VideoDataManager(
+            to_video=to_video,
+            frame_status_file=frame_status_file,
+            retinotopic_stimulus=os.path.join(to_video, 'retinotopic_stimulus.avi')
+        )
+
+        defaults = DefaultsDialog(parent=self, gabor_or_retinotopy='retinotopy')
+
+        defaults = defaults.defaults.defaults
+        # lol I know but it keeps the data
+        # structure consistent across the program
+
+        color_map_info = {
+                'color_map': 'COLORMAP_PARULA',
+                'min_threshold': defaults['COLORMAP_RANGE_MIN'],
+                'max_threshold': defaults['COLORMAP_RANGE_MAX']
+        }
+
+        color_map_video = self.video.change_color_map(color_map_info)
+
+        self.color_map_player = ColorMapPlayer(
+            color_map_video,
+            self.video.stack,
+            player_title=
+            f"Colormap Parula, min: {defaults['COLORMAP_RANGE_MIN']}, max: {defaults['COLORMAP_RANGE_MAX']}"
+        )
+
+        # self.sign_map = PngHandler(sign_map)
+
+        self.window: QWidget = self.create_window()
+
+        self.playback_controls: QWidget = PlaybackControlsWidget(
+            video_duration=self.video.stack.duration(),
+            speed_menu_button=self.video.speed_menu,
+        )
+
+        self.playback_controls.slider.sliderMoved.connect(self.video.set_video_position)
+        self.video.stack.positionChanged.connect(self.playback_controls.slider.setValue)
+        self.playback_controls.play_button.clicked.connect(self.video.toggle_playback)
+
+        self.playback_controls.slider.sliderMoved.connect(self.color_map_player.set_video_position)
+        self.color_map_player.positionChanged.connect(self.playback_controls.slider.setValue)
+        self.playback_controls.play_button.clicked.connect(self.color_map_player.toggle_playback)
+
+
+        self.video.timer.timeout.connect(self.update_timer_widgets)
+        self.video.timer.start(1)
+
+        self.playback_controls.dimensions_label.setText(
+            f"Width x Height:\n{self.video.stack.width}x{self.video.stack.height}"
+        )
+        self.playback_controls.folder_name_label.setText(
+            f"File:\n{folder_name}"
+        )
+
+    def create_window(self) -> QWidget:
+        window = QWidget()
+        layout = QGridLayout()
+
+        main_splitter = QSplitter(Qt.Orientation.Horizontal)
+
+        main_splitter.addWidget(self.video.stack.video_widget)
+
+        second_splitter = QSplitter(Qt.Orientation.Vertical)
+        second_splitter.addWidget(self.video.retinotopic_stimulus.video_widget)
+        second_splitter.addWidget(self.color_map_player.video_widget)
+        second_splitter.addWidget(self.video.watershed.video_widget)
+
+        main_splitter.addWidget(second_splitter)
+
+        layout.addWidget(main_splitter, 0, 0, 1, 2)
+
+        layout.setColumnStretch(0, video_player_constants.STACK_WATERSHED_RATIO)
+        layout.setColumnStretch(1, 1)
+
+        window.setLayout(layout)
+        return window
+
+    def update_timer_widgets(self):
+        time: dict[str, np.float32] = self.video.calculate_current_time()
+        self.playback_controls.frame_label.setText(f"Frame: {self.video.calculate_current_frame():04d}")
+        self.playback_controls.timer_label.setText(
+            f"{time['minutes']:02d}:{time['seconds']:02d}:{time['milliseconds']:03d}"
+        )

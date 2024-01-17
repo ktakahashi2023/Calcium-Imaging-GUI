@@ -58,6 +58,11 @@ class ColorMapDialog(QDialog):
 
 
 class AnalyzedGaborWidget(QWidget):
+    video: VideoDataManager
+    window: QWidget
+    playback_controls: QDockWidget
+    click_window: MaskCurator
+
     def __init__(self):
         super().__init__()
 

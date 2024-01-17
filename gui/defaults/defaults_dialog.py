@@ -10,6 +10,11 @@ from .defaults import Defaults
 
 
 class DefaultsDialog(QDialog):
+    """
+    N.B.: this class is constructed everytime is called instead of being a singleton, this is
+    implemented to allow the modification of the parameters during the execution of the program,
+    instead of having to restart the program to see the changes.
+    """
 
     def __init__(self, parent: object, gabor_or_retinotopy: str):
         super().__init__(parent)
