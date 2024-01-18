@@ -35,6 +35,6 @@ class ArduinoDefaults:
 
 
 arduino_defaults = ArduinoDefaults(
-    custom_file='pupillometry_custom.yaml.yaml',
-    factory_file='pupillometry_factory.yaml'
+    custom_file='logger_custom.yaml.yaml',
+    factory_file='logger_factory.yaml'
 )

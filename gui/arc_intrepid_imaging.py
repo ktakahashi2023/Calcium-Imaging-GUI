@@ -82,6 +82,7 @@ class ArcIntrepidImaging(QMainWindow):
         # self.welcoming_central_widget.button_project_mask.clicked.connect(
         #     self.open_mask_projector
         # )
+
         self.welcoming_central_widget.button_arduino_logger.clicked.connect(
             self.open_arduino_logger
         )

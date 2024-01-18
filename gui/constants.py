@@ -28,6 +28,10 @@ class MaskCuratorConstants:
     WINDOW_SIZE = (800, 600)
 
 
+@dataclass(frozen=True, slots=True)
+class ArduinoConstants:
+    PYTHON37: str
+
 video_player_constants = VideoPlayerConstants(
     PLAYBACKRATE=0.3,
     REPRODUCTION_SPEEDS=[0.2, 0.5, 1.0, 2.0]
@@ -36,3 +40,7 @@ video_player_constants = VideoPlayerConstants(
 welcoming_central_widget = WelcomingCentralWidgetConstants()
 gabor_mapping_widget_constants = GaborMappingWidgetConstants()
 mask_curator_constants = MaskCuratorConstants()
+
+arduino_constants = ArduinoConstants(
+    PYTHON37=r'C:\Users\calci\AppData\Local\Programs\Python\Python37\python.exe'
+)

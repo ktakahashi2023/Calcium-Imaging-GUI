@@ -1,7 +1,7 @@
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QTextEdit, QLabel
 
-from .logger_dock import ArduinoLoggerDock
+from gui.main_window.arduino.utils.arduino_dock import ArduinoDock
 from .logger_worker import Worker
 
 
@@ -10,7 +10,7 @@ class ArduinoLoggerWidget(QWidget):
         super().__init__()
 
         self.layout = QVBoxLayout()
-        self.arduino_logger_dock = ArduinoLoggerDock()  # Assuming this is defined elsewhere
+        self.arduino_logger_dock = ArduinoDock()
 
         self.latest_input_display = QTextEdit()
         self.latest_input_display.setReadOnly(True)

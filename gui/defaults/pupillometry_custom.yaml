@@ -1,5 +1,0 @@
-ARDUINO_BOARD : "COM4"
-LED_PORT : 13
-OPTOGENETICS_INPUT_PIN : 9
-VISUAL_STIMULUS_INPUT_PIN : 1
-DIRECTORY: C:\Users\calci\Documents\pupil camera\timestamps

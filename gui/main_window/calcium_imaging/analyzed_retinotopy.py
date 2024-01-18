@@ -1,6 +1,5 @@
 import os
 
-import yaml
 import numpy as np
 
 import pandas as pd
@@ -168,7 +167,6 @@ class AnalyzedRetinotopyWidget(QWidget):
         self.playback_controls.slider.sliderMoved.connect(self.color_map_player.set_video_position)
         self.color_map_player.positionChanged.connect(self.playback_controls.slider.setValue)
         self.playback_controls.play_button.clicked.connect(self.color_map_player.toggle_playback)
-
 
         self.video.timer.timeout.connect(self.update_timer_widgets)
         self.video.timer.start(1)

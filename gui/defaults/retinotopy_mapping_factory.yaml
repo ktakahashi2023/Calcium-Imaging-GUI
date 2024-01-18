@@ -195,7 +195,7 @@ COLORMAP_RANGE_MIN:
   decimals: null
 
 COLORMAP_RANGE_MAX:
-  default: 40
+  default: 30
   dropdown: FALSE
   numeric: TRUE
   double: FALSE

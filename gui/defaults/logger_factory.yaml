@@ -1,0 +1,6 @@
+PINS_DEFAULTS :
+  - 0
+  - 1
+PINS_LOGS :
+  - optogenetics
+  - visual stimulus
