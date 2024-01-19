@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.main_window.arduino.utils.log_manager import LogManager
+from gui.main_window.arduino.utils.pyfirmata import Arduino
 from gui.main_window.arduino.utils.streams_manager import ArduinoStreamsManager
 from gui.defaults.arduino_defaults import arduino_defaults
 from gui.icons import get_icon_from_resources
@@ -16,8 +17,16 @@ from gui.main_window.arduino.utils import ArduinoMixin
 
 
 class ArduinoDock(QDockWidget, ArduinoMixin):
-    available_pins: dict
-    chosen_arduino_board: str
+    _chosen_port: str
+    _available_pins: dict
+    _available_ports: list
+    _chosen_pins: dict
+    pins: dict
+    _chosen_logs: dict
+    logs: dict
+    port: str
+    board: Arduino
+    directory: str
 
     def __init__(self):
 
@@ -25,14 +34,11 @@ class ArduinoDock(QDockWidget, ArduinoMixin):
 
         self.setFloating(False)
 
-        self.directory = None
-
         self.play_button = QPushButton()
         self.play_button.setIcon(
             get_icon_from_resources('gui.icons', 'play_pause_icon.png')
         )
         self.play_button.setText("Start Logging")
-        self.play_button.clicked.connect(self.start_logging)
         # logging must be connected to functions in the main window,
         # that will execute the code for logging or mask projection
 
@@ -96,25 +102,28 @@ class ArduinoDock(QDockWidget, ArduinoMixin):
         self.directory = dialog
 
     def arduino_boards_manager(self):
-        available_boards = self.get_available_boards()
-        arduino_boards_combo = QComboBox()
-        arduino_boards_combo.addItems(list(map(lambda x: x.device, available_boards)))
+        self._available_ports = self.get_available_ports()
+        arduino_ports_combo = QComboBox()
+        arduino_ports_combo.addItems(self._available_ports)
 
         combo_layout = QVBoxLayout()
-        combo_layout.addWidget(arduino_boards_combo)
+        combo_layout.addWidget(arduino_ports_combo)
 
         combo_widget = QWidget()
         combo_widget.setLayout(combo_layout)
 
         self.par_layout.addWidget(combo_widget)
 
-        def on_board_selected(index):
-            self.chosen_arduino_board = arduino_boards_combo.itemText(index)
+        def on_port_selected(index):
+            self._chosen_port = arduino_ports_combo.itemText(index)
+            self.board = Arduino([port for port in self._available_ports if port == self._chosen_port][0])
+            self._available_pins: dict = self.get_available_pins(self.board)
 
-        arduino_boards_combo.currentIndexChanged.connect(on_board_selected)
+        arduino_ports_combo.currentIndexChanged.connect(on_port_selected)
 
-        self.chosen_arduino_board = arduino_boards_combo.itemText(0)
-        self.available_pins: dict = self.get_available_pins(self.chosen_arduino_board)
+        self._chosen_port = arduino_ports_combo.itemText(0)  # default
+        self.board = Arduino([port for port in self._available_ports if port == self._chosen_port][0])
+        self._available_pins: dict = self.get_available_pins(self.board)
 
     def arduino_streams_manager(self):
         if not hasattr(self, 'available_pins'):
@@ -124,20 +133,22 @@ class ArduinoDock(QDockWidget, ArduinoMixin):
                 "Please select an Arduino board before adding streams."
             )
 
-        streams_manager = ArduinoStreamsManager(self.available_pins)
+        streams_manager = ArduinoStreamsManager(self._available_pins)
         if streams_manager.exec() == QDialog.DialogCode.Accepted:
-            self.chosen_arduino_pins = streams_manager.checked_pins
+            self._chosen_pins = streams_manager.checked_pins
+            self.pins = self._chosen_pins
             self.par_layout.addWidget(streams_manager.get_checked_pins())
 
     def arduino_log_manager(self):
-        if not self.available_pins:
+        if not self._available_pins:
             QMessageBox.critical(
                 self,
                 "No Arduino Board Selected",
                 "Please select an Arduino board before adding streams."
             )
 
-        log_manager = LogManager(self.available_pins)
+        log_manager = LogManager(self._chosen_pins)
         if log_manager.exec() == QDialog.DialogCode.Accepted:
-            self.chosen_arduino_logs = log_manager.chosen_log
+            self._chosen_logs = log_manager.chosen_log
+            self.logs = self._chosen_logs
             self.par_layout.addWidget(log_manager.get_chosen_log())
