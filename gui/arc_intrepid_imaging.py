@@ -5,7 +5,7 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QMainWindow, QDialog, QMessageBox, QToolBar, QDockWidget
 
 from .main_window import (
-    ArduinoLoggerWidget,
+    ArduinoListenerWidget,
     GaborMapping,
     SelectFolderDialog,
     AnalyzedGaborWidget,
@@ -55,7 +55,7 @@ class ArcIntrepidImaging(QMainWindow):
 
         self.gabor_mapping_widget = GaborMapping()
         self.analyzed_gabor_widget = AnalyzedGaborWidget()
-        self.arduino_logger_widget = ArduinoLoggerWidget()
+        self.arduino_logger_widget = ArduinoListenerWidget()
         self.analyzed_retinotopy_widget = AnalyzedRetinotopyWidget()
         self.retinotopic_mapping_widget = RetinotopicMapping()
         # self.MaskProjectorWidget = MaskProjectorWidget()

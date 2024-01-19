@@ -1,13 +1,8 @@
 from .boards import BOARDS
 from .pyfirmata import *  # NOQA
-
-# TODO: should change above import to an explicit list, but people might rely on
+from . import util
 # it, so do it in a backwards breaking release
 
-__version__ = '1.1.0'  # Use bumpversion!
-
-
-# shortcut classes
 
 class Arduino(Board):
     """
