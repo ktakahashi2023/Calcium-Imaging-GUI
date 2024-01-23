@@ -23,6 +23,7 @@ from .players import StackTimeAlignedPlayer, SweepMapPlayer, WatershedPlayer
 class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
     frame_status_changed = pyqtSignal(int)
     color_map_changed = pyqtSignal(str)
+    stack_color_map = None
 
     def __init__(
             self,
@@ -74,14 +75,14 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
         self.pause()
         current_frame = self.calculate_current_frame()
 
-        image = self.process_current_frame(
-            self.watershed.filename,
-            current_frame,
-            self.stack.width,
-            self.stack.height
-        )
+        # image = self.process_current_frame(
+        #     self.watershed.filename,
+        #     current_frame,
+        #     self.stack.width,
+        #     self.stack.height
+        # )
 
-        return image, current_frame
+        return current_frame  #image, current_frame
 
     def create_speed_menu(self):
         menu = QMenu('Speed')
@@ -212,5 +213,7 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
             out.write(color_frame)
 
         out.release()
+
+        self.stack_color_map = video
 
         return file_name

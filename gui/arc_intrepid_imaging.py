@@ -150,7 +150,7 @@ class ArcIntrepidImaging(QMainWindow):
     def open_arduino_logger(self):
         self.addDockWidget(
             Qt.DockWidgetArea.LeftDockWidgetArea,
-            self.arduino_logger_widget.arduino_logger_dock
+            self.arduino_logger_widget.arduino_dock
         )
         self.setCentralWidget(self.arduino_logger_widget)
 

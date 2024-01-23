@@ -56,19 +56,15 @@ class ImageMixin:
                [6.5, 8.5, 9.5, 10.5]])
         """
 
-        # Create a smoothing kernel
         kernel: npt.NDArray = np.ones((1, smoothing_factor)) / smoothing_factor
 
-        # Calculate cumulative sums for padding
         padding_begin: npt.NDArray = to_smoothing[:, 0:smoothing_factor - 2].cumsum(axis=1)
         padding_begin2: npt.NDArray = padding_begin[:, ::2] / np.arange(1, smoothing_factor - 1, 2)
         padding_end: npt.NDArray = to_smoothing[:, -1:-(smoothing_factor - 1):-1].cumsum(axis=1)
         padding_end2: npt.NDArray = padding_end[:, ::-2] / np.arange(smoothing_factor - 2, 0, -2)
 
-        # Apply convolution for smoothing
         smoothed: npt.NDArray = convolve2d(to_smoothing, kernel, 'full')
 
-        # Concatenate padding and smoothed data
         smoothed = np.concatenate(
             [padding_begin2, smoothed[:, smoothing_factor - 1:-smoothing_factor + 1], padding_end2],
             axis=1

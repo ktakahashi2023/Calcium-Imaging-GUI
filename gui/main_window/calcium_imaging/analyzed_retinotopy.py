@@ -156,7 +156,7 @@ class AnalyzedRetinotopyWidget(QWidget):
         self.window: QWidget = self.create_window()
 
         self.playback_controls: QWidget = PlaybackControlsWidget(
-            video_duration=self.video.stack.duration(),
+            video_duration=self.video.stack.duration,
             speed_menu_button=self.video.speed_menu,
         )
 

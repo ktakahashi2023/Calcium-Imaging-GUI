@@ -9,7 +9,7 @@ from pandas._typing import npt
 
 class PlayersMixin:
     @staticmethod
-    def _get_video_metadata(filename) -> tuple[np.uint32, np.uint32, np.uint32]:
+    def _get_video_metadata(filename) -> tuple[np.uint32, np.float32, np.uint32, np.uint32]:
         """
         Retrieves and returns the frame rate, width, and height of the video.
 
@@ -20,12 +20,14 @@ class PlayersMixin:
         """
         video = cv2.VideoCapture(filename)
         fps = np.uint32(video.get(cv2.CAP_PROP_FPS))
+        frame_count = np.uint32(video.get(cv2.CAP_PROP_FRAME_COUNT))
+        duration = np.uint32(frame_count / fps) * 1000
 
         width = np.uint32(video.get(cv2.CAP_PROP_FRAME_WIDTH))
         height = np.uint32(video.get(cv2.CAP_PROP_FRAME_HEIGHT))
 
         video.release()
-        return fps, width, height
+        return fps, duration, width, height
 
     @staticmethod
     def create_video_layout(

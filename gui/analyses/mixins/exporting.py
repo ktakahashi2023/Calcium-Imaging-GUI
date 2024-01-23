@@ -83,11 +83,6 @@ class ExportMixin:
 
         root, save_path = self._save_path_check(path=path,  format='avi')
 
-        try:
-            fourcc = cv2.FOURCC('I', 'Y', 'U', 'V')
-        except AttributeError:
-            fourcc = cv2.VideoWriter_fourcc(*'IYUV')
-
         maxmov = np.nanpercentile(to_save[::max(1, len(to_save) // 100)], 99.75)
 
         minmov = np.nanpercentile(to_save[::max(1, len(to_save) // 100)], 1)
@@ -95,6 +90,11 @@ class ExportMixin:
         data = 255 * (to_save - minmov) / (maxmov - minmov)
         np.clip(data, 0, 255, data)
         data = data.astype(np.uint8)
+
+        try:
+            fourcc = cv2.FOURCC('I', 'Y', 'U', 'V')
+        except AttributeError:
+            fourcc = cv2.VideoWriter_fourcc(*'IYUV')
 
         out = cv2.VideoWriter(save_path, fourcc, camera_sampling_rate, (data.shape[2], data.shape[1]), isColor=True)
         for d in data:

@@ -63,7 +63,7 @@ class StackTimeAlignedPlayer(QMediaPlayer, PlayersMixin):
 
         self.setPlaybackRate(video_player_constants.PLAYBACKRATE)
 
-        self.frame_rate, self.width, self.height = self._get_video_metadata(filename)
+        self.frame_rate, self.duration, self.width, self.height = self._get_video_metadata(filename)
 
 
 class SweepMapPlayer(QMediaPlayer, PlayersMixin):
@@ -154,7 +154,7 @@ class ColorMapPlayer(QMediaPlayer, PlayersMixin):
 
         self.setPlaybackRate(video_player_constants.PLAYBACKRATE)
 
-        self.frame_rate, self.width, self.height = self._get_video_metadata(filename)
+        self.frame_rate, self.duration, self.width, self.height = self._get_video_metadata(filename)
 
     def set_video_position(self, position):
         self.setPosition(position)

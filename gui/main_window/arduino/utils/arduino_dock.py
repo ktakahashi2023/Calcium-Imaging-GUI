@@ -122,7 +122,18 @@ class ArduinoDock(QDockWidget, ArduinoMixin):
         arduino_ports_combo.currentIndexChanged.connect(on_port_selected)
 
         self._chosen_port = arduino_ports_combo.itemText(0)  # default
-        self.board = Arduino([port for port in self._available_ports if port == self._chosen_port][0])
+        try:
+            self.board = Arduino([port for port in self._available_ports if port == self._chosen_port][0])
+        except:
+            # serial.serialutil.SerialException: could not open port 'COM4': PermissionError(13, 'Access is denied.', None, 5)
+            # despite being disgusting not specifically controlling for the error, there is a conflict between
+            # pyserial (required by the library) and serial (that contains the error risen), so at the time being
+            # i have not found yet a workaround to specifically controlling for the SerialException
+            QMessageBox.critical(
+                self,
+                "No Arduino Board Selected",
+                "Serial permission error. The port selected is used by some other process."
+            )
         self._available_pins: dict = self.get_available_pins(self.board)
 
     def arduino_streams_manager(self):

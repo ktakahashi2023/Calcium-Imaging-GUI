@@ -333,6 +333,13 @@ class CalciumImaging(
 
         average: npt.NDArray = image_hemocorrected[:, :, :metadata['analog_aligned']['prestim_frames']].mean(2)
         image_output: npt.NDArray = image_hemocorrected - average[:, :, np.newaxis]
+        # image_output_shape = image_output.shape
+        # image_output = image_output.reshape(-1, norm_blue.shape[-1])
+        # image_output = self.compute_temporal_smoothing(
+        #     image_output,
+        #     1
+        # )
+        # image_output = image_output.reshape(image_output_shape)
 
         if return_stimon_info:
             stimon_frames = metadata['analog_aligned']['stimon_frames']
