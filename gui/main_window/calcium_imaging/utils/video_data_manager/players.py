@@ -1,11 +1,8 @@
-import cv2
-import numpy as np
-from PyQt6.QtCore import Qt, QUrl
-from PyQt6.QtGui import QFont, QImage
+from PyQt6.QtCore import QUrl
+from PyQt6.QtGui import QImage
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtMultimediaWidgets import QVideoWidget
-from PyQt6.QtWidgets import QGridLayout, QLabel, QWidget
-from pandas._typing import npt
+from PyQt6.QtWidgets import QWidget
 
 from gui.constants import video_player_constants
 from .utils import PlayersMixin
