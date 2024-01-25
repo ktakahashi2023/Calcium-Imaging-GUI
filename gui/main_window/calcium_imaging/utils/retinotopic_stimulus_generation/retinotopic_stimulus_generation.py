@@ -3,7 +3,6 @@ import os
 import cv2
 import numpy as np
 import numpy.typing as npt
-from tensorflow.compiler.tf2xla.python.xla import rem
 
 from . import Monitor, Indicator, KSstim
 
