@@ -6,12 +6,14 @@ from PyQt6.QtWidgets import QApplication
 from gui.arc_intrepid_imaging import ArcIntrepidImaging
 from qt_material import apply_stylesheet
 
-# TODO debug arduino listener
-# TODO add mask projector
+# Davide to do:
 # TODO improve toggling between color maps and stack
 # TODO add plot over time
-# TODO try to move video format to mp4
-# todo FIX CONSTANT DIALOG ORGANIZATION
+# TODO improve constants
+# TODO create easy entrypoints for analyses developers\
+# todo fix constant dialog organization
+# todo fix crashing when not-choosing the file
+
 
 if __name__ == '__main__':
     os.chdir(r"C:\ci_dev\maja_folder")
