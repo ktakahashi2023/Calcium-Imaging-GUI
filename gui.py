@@ -10,10 +10,9 @@ from qt_material import apply_stylesheet
 # TODO improve toggling between color maps and stack
 # TODO add plot over time
 # TODO improve constants
-# TODO create easy entrypoints for analyses developers
-# todo fix constant dialog organization
-# todo fix crashing when not-choosing the file
-# todo add colormap as background of the mask
+# TODO fix constant dialog organization
+# TODO fix crashing when not-choosing the file
+# TODO add colormap as background of the mask
 
 
 if __name__ == '__main__':

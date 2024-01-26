@@ -123,34 +123,62 @@ class CalciumImaging(
         )
 
     def process_stack(self):
+        paths = list(self._get_filepaths(self.directories.get('mixed')))
+        paths = paths[:-1]
 
-        paths: list[str] = list(self._get_filepaths(self.directories.get('mixed')))
+        stimulus_line = self.experiment_parameters.stimulus_line
+        blue_line = self.experiment_parameters.blue_line
+        violet_line = self.experiment_parameters.violet_line
+        camera_sampling_rate = self.experiment_parameters.camera_sampling_rate
+        analog_sampling_rate = self.experiment_parameters.analog_sampling_rate
+        kernel_smoothing_factor = self.experiment_parameters.kernel_smoothing_factor
 
-        paths: list[str] = paths[:-1]
+        results = []
+        stimon_info = []
+        total_files = len(paths)
 
-        stimulus_line: np.int32 = self.experiment_parameters.stimulus_line
-        blue_line: np.int32 = self.experiment_parameters.blue_line
-        violet_line: np.int32 = self.experiment_parameters.violet_line
-        camera_sampling_rate: np.float32 = self.experiment_parameters.camera_sampling_rate
-        analog_sampling_rate: np.float32 = self.experiment_parameters.analog_sampling_rate
-        kernel_smoothing_factor: np.float32 = self.experiment_parameters.kernel_smoothing_factor
-
-        def run_stack(path: str) -> npt.NDArray:
+        for i, path in enumerate(paths):
             print(path)
-            return self._clean_data(
-                    path,
-                    stimulus_line,
-                    blue_line,
-                    violet_line,
-                    camera_sampling_rate,
-                    analog_sampling_rate,
-                    kernel_smoothing_factor
-                )
+            result, info_loop = self._clean_data(
+                path,
+                stimulus_line,
+                blue_line,
+                violet_line,
+                camera_sampling_rate,
+                analog_sampling_rate,
+                kernel_smoothing_factor,
+                return_stimon_info=True
+            )
+            results.append(result)
+            stimon_info.append(info_loop)
+            del info_loop
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=None) as executor:
-            results = executor.map(run_stack, paths)
+        self.stack_time_aligned, self.grand_average_stack = self._time_align_stack(results)
 
-        self.stack_time_aligned, self.grand_average_stack = self._time_align_stack(list(results))
+        self.export_npy_movie(suppress_open_window=True)
+        self.export_avi_movie(
+            suppress_open_window=True,
+            camera_sampling_rate=camera_sampling_rate
+        )
+
+        self._export_avi_movie(
+            to_save=self.stack_watershed_segmented,
+            path=os.path.join(self.directories['save_directory'], f"watershed_active_region.avi"),
+            camera_sampling_rate=camera_sampling_rate
+        )
+
+        # handle stimon info
+        nframes = self.stack_time_aligned.shape[0]
+        stimon_info = list(map(lambda x: x[:nframes], stimon_info))
+
+        stimon_info = np.stack(stimon_info, axis=0)
+        stimon_info = np.mean(stimon_info, axis=0)
+        stimon_info = np.ceil(stimon_info).astype(np.uint8)
+
+        np.save(
+            os.path.join(self.directories['save_directory'], f"stimon_info.npy"),
+            stimon_info
+        )
 
         return self.stack_time_aligned
 

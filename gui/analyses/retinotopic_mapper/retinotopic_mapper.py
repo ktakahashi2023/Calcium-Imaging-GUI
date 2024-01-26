@@ -74,10 +74,25 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
         self.smoothed_phase_map: dict[str, npt.NDArray] = {}
         self.sign_map: npt.NDArray | None = None
 
-    def generate_maps(self):
+    def generate_maps(self) -> None | dict:
+        """
+        This function is called within the gui to generate retinotopic maps.
+
+        Parameters
+        ----------
+        process_stack_callback
+
+        Returns
+        -------
+        None | dict
+        if it returns a dict, the dict contains the order of the directions presented during retinotopy
+        acquisition and the length of the arrays for each direction. They will be used later
+        to generate the retinotopic stimulus of a length that is the same as the length of the
+        processed stack of images.
+
+        """
 
         paths: list[str] = list(self._get_filepaths(self.directories.get('mixed'), return_filename=True))
-
         path_stimuli = self.files_wfield_stimuli_alignment(paths, self.flip_info.groupby('trial_start'))
 
         stimulus_line: np.int32 = self.experiment_parameters.stimulus_line
@@ -89,52 +104,74 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
         sweep_rate: dict[np.float32] = self.experiment_parameters.sweep_rate
         phase_map_smoothing_factor: np.int32 = self.experiment_parameters.phase_map_smoothing_factor
 
-        def process_data(x):
-            print(x[0])
+        total_files = len(path_stimuli)
+        processed_files = 0
 
-            return (
-                x[0],
-                x[1],
-                self._clean_data(
-                    x[2],
-                    stimulus_line,
-                    blue_line,
-                    violet_line,
-                    camera_sampling_rate,
-                    analog_sampling_rate,
-                    kernel_smoothing_factor
-                ),
-                x[3]
+        results = []
+        for i, path in enumerate(path_stimuli):
+
+            print(path)
+
+            processed_files += 1
+            cleaned_data, stim_info = self._clean_data(
+                path[2],
+                stimulus_line,
+                blue_line,
+                violet_line,
+                camera_sampling_rate,
+                analog_sampling_rate,
+                kernel_smoothing_factor,
+                return_stimon_info=True
             )
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
-            results = executor.map(process_data, path_stimuli)
+            result = (path[0], path[1], cleaned_data, path[3], stim_info)
+            results.append(result)
 
-        stack: dict[str, list[tuple[npt.NDArray, pd.DataFrame]]] = self.group_by_direction(list(results))
-
-        del results
+        stack: dict[str, list[tuple[npt.NDArray, pd.DataFrame]]] = self.group_by_direction(results)
 
         stack_time_aligned: list = []
+        stimon_info: list = []
+        direction_order: list = []
         for key, item in stack.items():
-            stack_loop, self.magnitude_map[key], self.phase_map[key], self.smoothed_phase_map[key] = (
+            # todo to modify maja
+            stack_loop, self.magnitude_map[key], self.phase_map[key], self.smoothed_phase_map[
+                key], stimon_on_loop = (
                 self._process_by_direction(
                     item,
                     sweep_rate=sweep_rate[key],
                     camera_sampling_rate=camera_sampling_rate,
-                    phase_map_smoothing_factor=phase_map_smoothing_factor
+                    phase_map_smoothing_factor=phase_map_smoothing_factor,
+                    return_stimon_info=True
                 )
             )
 
+            direction_order.append(key)
+            stimon_info.append(stimon_on_loop)
             stack_time_aligned.append(stack_loop)
             del stack_loop
 
+        direction_length = list(map(lambda x: x.shape[0], stack_time_aligned))
+        height = stack_time_aligned[0].shape[1]
+        width = stack_time_aligned[0].shape[2]
+
         self.stack_time_aligned = np.concatenate(stack_time_aligned, axis=0)
 
+        stimon_info = np.concatenate(stimon_info, axis=0)
+
+        np.save(os.path.join(self.directories['save_directory'], 'stimon_info.npy'), stimon_info)
+
+        self.export_npy_movie(suppress_open_window=True)
         self.export_avi_movie(suppress_open_window=True)
 
-        self.sign_map = self._generate_phase_map(self.smoothed_phase_map, phase_map_smoothing_factor)
+        self._export_avi_movie(
+            to_save=self.stack_watershed_segmented,
+            path=os.path.join(self.directories['save_directory'], f"watershed_active_region.avi"),
+        )
 
-        return None
+        # todo to modify maja
+        self.sign_map = self._generate_sign_map(self.smoothed_phase_map, phase_map_smoothing_factor)
+
+        return dict(order=direction_order, length=direction_length, height=height, width=width)
 
     def generate_maps_gui(self, process_stack_callback: callable) -> None | dict:
         """
@@ -230,7 +267,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
             path=os.path.join(self.directories['save_directory'], f"watershed_active_region.avi"),
         )
 
-        self.sign_map = self._generate_phase_map(self.smoothed_phase_map, phase_map_smoothing_factor)
+        self.sign_map = self._generate_sign_map(self.smoothed_phase_map, phase_map_smoothing_factor)
 
         return dict(order=direction_order, length=direction_length, height=height, width=width)
 
@@ -313,7 +350,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
             return stack_time_aligned, magnitude_map, phase_map, smoothed_phase_map
 
     @staticmethod
-    def _generate_phase_map(
+    def _generate_sign_map(
             smoothed_phase_maps: dict[str, npt.NDArray],
             phase_map_smoothing_factor
     ) -> dict[str, npt.NDArray]:
