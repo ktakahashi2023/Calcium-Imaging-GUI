@@ -1,4 +1,3 @@
-from gui.main_window.arduino.arduino_listener.arduino_listener_widget import ArduinoListenerWidget
 from .calcium_imaging.gabor_mapping import GaborMapping
 from gui.main_window.calcium_imaging.utils.select_folder_analyses import SelectFolderDialog
 from .calcium_imaging.analyzed_gabor import AnalyzedGaborWidget

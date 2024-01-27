@@ -5,7 +5,6 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QMainWindow, QDialog, QMessageBox, QToolBar, QDockWidget
 
 from .main_window import (
-    ArduinoListenerWidget,
     GaborMapping,
     SelectFolderDialog,
     AnalyzedGaborWidget,
@@ -55,10 +54,8 @@ class ArcIntrepidImaging(QMainWindow):
 
         self.gabor_mapping_widget = GaborMapping()
         self.analyzed_gabor_widget = AnalyzedGaborWidget()
-        self.arduino_logger_widget = ArduinoListenerWidget()
         self.analyzed_retinotopy_widget = AnalyzedRetinotopyWidget()
         self.retinotopic_mapping_widget = RetinotopicMapping()
-        # self.MaskProjectorWidget = MaskProjectorWidget()
 
         self.gabor_analyses_data: None = None
         self.retinotopic_analyses_data: None = None
@@ -77,14 +74,6 @@ class ArcIntrepidImaging(QMainWindow):
 
         self.welcoming_central_widget.button_open_analyzed_retinotopy.clicked.connect(
             self.open_analyzed_retinotopy
-        )
-
-        # self.welcoming_central_widget.button_project_mask.clicked.connect(
-        #     self.open_mask_projector
-        # )
-
-        self.welcoming_central_widget.button_arduino_logger.clicked.connect(
-            self.open_arduino_logger
         )
 
         self.setCentralWidget(self.welcoming_central_widget)
@@ -147,13 +136,6 @@ class ArcIntrepidImaging(QMainWindow):
             self.analyzed_retinotopy_widget.playback_controls
         )
 
-    def open_arduino_logger(self):
-        self.addDockWidget(
-            Qt.DockWidgetArea.LeftDockWidgetArea,
-            self.arduino_logger_widget.arduino_dock
-        )
-        self.setCentralWidget(self.arduino_logger_widget)
-
     def back_to_main(self):
         for toolbar in self.findChildren(QToolBar):
             self.removeToolBar(toolbar)
@@ -162,6 +144,3 @@ class ArcIntrepidImaging(QMainWindow):
             self.removeDockWidget(dock)
 
         self.init_gui()
-
-    # def update_main_window(self):
-    #     self.setCentralWidget(self.analyzed_retinotopy_widget.window)

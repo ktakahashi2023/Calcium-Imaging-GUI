@@ -14,5 +14,5 @@ tqdm
 h5py
 scikit-image
 opencv-python
-pyserial
-
+PyYAML
+wfield

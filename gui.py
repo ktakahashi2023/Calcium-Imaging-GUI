@@ -16,7 +16,7 @@ from qt_material import apply_stylesheet
 
 
 if __name__ == '__main__':
-    os.chdir(r"C:\ci_dev\maja_folder")
+    os.chdir(r"D:\uva")
     app = QApplication(sys.argv)
     apply_stylesheet(app, theme='dark_blue.xml')
     ex = ArcIntrepidImaging()
