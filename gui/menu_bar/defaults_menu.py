@@ -33,20 +33,8 @@ class DefaultsMenu(QMenu):
         )
         self.retinotopy_action.triggered.connect(self.open_retinotopy_defaults_manager)
 
-        self.arduino_action = QAction(
-            QIcon(
-                get_icon_from_resources(
-                    'gui.icons',
-                    'arduino_logo_icon.png')
-            ),
-            "Arduino Listener",
-            self
-        )
-#        self.arduino_action.triggered.connect(open_arduino_constant_manager)
-
         self.addAction(self.gabor_action)
         self.addAction(self.retinotopy_action)
-        self.addAction(self.arduino_action)
 
     def open_gabor_defaults_manager(self):
         dialog = DefaultsDialog.for_menu_bar(self, retinotopy_or_gabor='gabor')

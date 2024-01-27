@@ -3,8 +3,9 @@ import os
 import sys
 from pathlib import Path
 
+import numpy as np
 import yaml
-from PyQt6.QtWidgets import QDialog, QPushButton, QDoubleSpinBox, QSpinBox, QVBoxLayout
+from PyQt6.QtWidgets import QDialog, QPushButton, QDoubleSpinBox, QSpinBox, QVBoxLayout, QHBoxLayout, QWidget
 
 from .defaults import Defaults
 
@@ -64,10 +65,22 @@ class DefaultsDialog(QDialog):
             setattr(self, default, box)
 
     def setup_layout(self):
-        layout = QVBoxLayout()
-        for widget in self._widget_list:
-            layout.addWidget(getattr(self, widget))
-        self.setLayout(layout)
+        if len(self._widget_list) > 8:
+            outer_layout = QHBoxLayout()
+            for i in range(np.ceil(len(self._widget_list)/8).astype('int32')):
+                # 8 is arbitrary, and it is based on the fact that a QVBox of length 8 looks ok
+                _widget = QWidget()
+                layout = QVBoxLayout()
+                for widget in self._widget_list[i*8:i*8+8]:
+                    layout.addWidget(getattr(self, widget))
+                    _widget.setLayout(layout)
+                outer_layout.addWidget(_widget)
+
+        else:
+            outer_layout = QVBoxLayout()
+            for widget in self._widget_list:
+                outer_layout.addWidget(getattr(self, widget))
+        self.setLayout(outer_layout)
 
     @classmethod
     def for_menu_bar(cls, parent, retinotopy_or_gabor):
