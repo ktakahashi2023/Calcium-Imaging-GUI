@@ -12,7 +12,6 @@ from PyQt6.QtWidgets import (
     QLabel, QDialog, QSpinBox
 )
 
-from .utils.video_data_manager import to_video_manager
 from .utils.top_dock_widget import TopDockWidget
 from .utils.video_data_manager.players import ColorMapPlayer
 from gui.main_window.calcium_imaging.utils.mask_curator import MaskCurator
@@ -154,6 +153,7 @@ class AnalyzedGaborWidget(QWidget):
         )
 
     def change_color_map(self, color_map: str):
+        self.video.pause()
         dialog = ColorMapDialog(color_map)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             color_map_video = self.video.change_color_map(dialog.color_map_info)
