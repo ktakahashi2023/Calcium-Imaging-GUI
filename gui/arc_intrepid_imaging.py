@@ -10,7 +10,8 @@ from .main_window import (
     AnalyzedGaborWidget,
     WelcomingCentralWidget,
     AnalyzedRetinotopyWidget,
-    RetinotopicMapping
+    RetinotopicMapping,
+    VisualizationFileError
 )
 from .menu_bar import MainWindowMenuBar
 
@@ -113,28 +114,35 @@ class ArcIntrepidImaging(QMainWindow):
                 self.open_analyzed_retinotopy()
 
     def open_analyzed_gabor(self):
-        self.analyzed_gabor_widget.init_visualization(
-            stack_time_aligned=self.gabor_analyses_data
-        )
-        self.setCentralWidget(self.analyzed_gabor_widget.window)
-        self.addDockWidget(
-            Qt.DockWidgetArea.BottomDockWidgetArea,
-            self.analyzed_gabor_widget.playback_controls
-        )
-        self.addDockWidget(
-            Qt.DockWidgetArea.TopDockWidgetArea,
-            self.analyzed_gabor_widget.top_dock_widget
-        )
+        try:
+            self.analyzed_gabor_widget.init_visualization(
+                stack_time_aligned=self.gabor_analyses_data
+            )
+            self.setCentralWidget(self.analyzed_gabor_widget.window)
+            self.addDockWidget(
+                Qt.DockWidgetArea.BottomDockWidgetArea,
+                self.analyzed_gabor_widget.playback_controls
+            )
+            self.addDockWidget(
+                Qt.DockWidgetArea.TopDockWidgetArea,
+                self.analyzed_gabor_widget.top_dock_widget
+            )
+        except VisualizationFileError:
+            self.back_to_main()
+
 
     def open_analyzed_retinotopy(self):
-        self.analyzed_retinotopy_widget.init_visualization(
-            stack_time_aligned=self.retinotopic_analyses_data,
-        )
-        self.setCentralWidget(self.analyzed_retinotopy_widget.window)
-        self.addDockWidget(
-            Qt.DockWidgetArea.BottomDockWidgetArea,
-            self.analyzed_retinotopy_widget.playback_controls
-        )
+        try:
+            self.analyzed_retinotopy_widget.init_visualization(
+                stack_time_aligned=self.retinotopic_analyses_data,
+            )
+            self.setCentralWidget(self.analyzed_retinotopy_widget.window)
+            self.addDockWidget(
+                Qt.DockWidgetArea.BottomDockWidgetArea,
+                self.analyzed_retinotopy_widget.playback_controls
+            )
+        except VisualizationFileError:
+            self.back_to_main()
 
     def back_to_main(self):
         for toolbar in self.findChildren(QToolBar):

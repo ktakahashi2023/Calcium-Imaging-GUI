@@ -21,6 +21,7 @@ from gui.analyses import RetinotopicMapper
 from .utils.video_data_manager import to_video_manager
 from .utils.video_data_manager import VideoDataManager
 from .utils.video_data_manager.players import ColorMapPlayer
+from .utils.video_data_manager.to_video_manager import ToVideoManager
 
 from ...defaults.defaults_dialog import DefaultsDialog
 
@@ -119,10 +120,15 @@ class AnalyzedRetinotopyWidget(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.video_manager = ToVideoManager()
 
     def init_visualization(self, stack_time_aligned: any):
 
-        to_video, frame_status_file, folder_name = to_video_manager(stack_time_aligned, RetinotopicMapper, self)
+        to_video, frame_status_file, folder_name = self.video_manager.to_video_manager(
+            stack_time_aligned,
+            RetinotopicMapper,
+            self
+        )
 
         self.video: VideoDataManager = VideoDataManager(
             to_video=to_video,

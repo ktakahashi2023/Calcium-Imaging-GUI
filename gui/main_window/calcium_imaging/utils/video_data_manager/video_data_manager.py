@@ -217,3 +217,4 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
         self.stack_color_map = video
 
         return file_name
+

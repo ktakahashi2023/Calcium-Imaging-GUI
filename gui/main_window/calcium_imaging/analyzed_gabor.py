@@ -19,6 +19,7 @@ from gui.main_window.calcium_imaging.utils.mask_curator import MaskCurator
 from .utils.video_data_manager import VideoDataManager
 
 from gui.analyses import CalciumImaging
+from .utils.video_data_manager.to_video_manager import ToVideoManager
 from ...icons import get_icon_from_resources
 from ...constants import video_player_constants
 
@@ -65,11 +66,16 @@ class AnalyzedGaborWidget(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.video_manager = ToVideoManager()
 
     def init_visualization(self, stack_time_aligned: any):  # nb: kept different from constructor
         # for qt requirements
 
-        to_video, frame_status_file, folder_name = to_video_manager(stack_time_aligned, CalciumImaging, self)
+        to_video, frame_status_file, folder_name = self.video_manager.to_video_manager(
+            stack_time_aligned,
+            CalciumImaging,
+            self
+        )
 
         self.video = VideoDataManager(
             to_video=to_video,

@@ -108,6 +108,7 @@ class SelectFolderDialog(QDialog, ImportMixin):
         else:
             QMessageBox.critical(self, "Error", "No folder selected")
 
+
     def modify_experiment_parameters_dialog(self):
         if self.retinotopy:
             dialog = DefaultsDialog.for_gabor_analyses(self, retinotopy_or_gabor='retinotopy')
