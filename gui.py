@@ -7,9 +7,7 @@ from gui.arc_intrepid_imaging import ArcIntrepidImaging
 from qt_material import apply_stylesheet
 
 # Davide to do:
-# TODO improve toggling between color maps and stack
 # TODO add plot over time
-# TODO fix crashing when not-choosing the file
 # TODO add colormap as background of the mask
 
 

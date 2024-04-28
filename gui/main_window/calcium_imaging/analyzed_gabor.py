@@ -19,6 +19,7 @@ from .utils.video_data_manager import VideoDataManager
 
 from gui.analyses import CalciumImaging
 from .utils.video_data_manager.to_video_manager import ToVideoManager
+from ...defaults.defaults_dialog import DefaultsDialog
 from ...icons import get_icon_from_resources
 from ...constants import video_player_constants
 
@@ -29,14 +30,15 @@ class ColorMapDialog(QDialog):
         self.color_map = color_map
 
         self.color_map_label = QLabel(f"Color Map: {self.color_map}")
+        defaults = DefaultsDialog(parent=self, gabor_or_retinotopy='gabor')
 
         self.min_threshold_input = QSpinBox()
         self.min_threshold_input.setPrefix("Min: ")
-        self.min_threshold_input.setValue(0)
+        self.min_threshold_input.setValue(defaults.defaults.defaults['COLORMAP_RANGE_MIN'])
 
         self.max_threshold_input = QSpinBox()
         self.max_threshold_input.setPrefix("Max: ")
-        self.max_threshold_input.setValue(50)
+        self.max_threshold_input.setValue(defaults.defaults.defaults['COLORMAP_RANGE_MAX'])
 
         self.accept_button = QPushButton("Accept")
         self.accept_button.clicked.connect(self._accept)
@@ -138,9 +140,16 @@ class AnalyzedGaborWidget(QWidget):
     def open_mask_curator(self):
         video_frame, current_frame = self.video.capture_current_frame()
         if hasattr(self, 'color_map_player'):
-            video_frame_colormap = self.color_map_player.capture_current_frame(current_frame)
+            pass
         else:
-            video_frame_colormap = None
+            defaults = DefaultsDialog(parent=self, gabor_or_retinotopy='gabor')
+            default_colormap: dict = {
+                'color_map': 'COLORMAP_PARULA',
+                'min_threshold': defaults.defaults.defaults['COLORMAP_RANGE_MIN'],
+                'max_threshold': defaults.defaults.defaults['COLORMAP_RANGE_MAX']
+            }
+            self._change_color_map(default_colormap)
+        video_frame_colormap = self.color_map_player.capture_current_frame(current_frame)
 
         self.click_window = MaskCurator(video_frame=video_frame, video_frame_colormap=video_frame_colormap)
         self.click_window.show()
@@ -156,20 +165,23 @@ class AnalyzedGaborWidget(QWidget):
         self.video.pause()
         dialog = ColorMapDialog(color_map)
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            color_map_video = self.video.change_color_map(dialog.color_map_info)
-
-            self.color_map_player = ColorMapPlayer(
-                color_map_video,
-                self.video.stack,
-                player_title=dialog.color_map_info["color_map"],
-            )
-            self.color_map_player.video_widget.setWindowFlags(
-                self.color_map_player.video_widget.windowFlags() | Qt.WindowType.WindowStaysOnTopHint
-            )
-            self.playback_controls.slider.sliderMoved.connect(self.color_map_player.set_video_position)
-            self.color_map_player.positionChanged.connect(self.playback_controls.slider.setValue)
-            self.playback_controls.play_button.clicked.connect(self.color_map_player.toggle_playback)
+            self._change_color_map(dialog.color_map_info)
             self.color_map_player.video_widget.show()
+
+    def _change_color_map(self, color_map_info: dict):
+        color_map_video = self.video.change_color_map(color_map_info)
+
+        self.color_map_player = ColorMapPlayer(
+            color_map_video,
+            self.video.stack,
+            player_title=color_map_info["color_map"],
+        )
+        self.color_map_player.video_widget.setWindowFlags(
+            self.color_map_player.video_widget.windowFlags() | Qt.WindowType.WindowStaysOnTopHint
+        )
+        self.playback_controls.slider.sliderMoved.connect(self.color_map_player.set_video_position)
+        self.color_map_player.positionChanged.connect(self.playback_controls.slider.setValue)
+        self.playback_controls.play_button.clicked.connect(self.color_map_player.toggle_playback)
 
 
 class MenuButton(QPushButton):
