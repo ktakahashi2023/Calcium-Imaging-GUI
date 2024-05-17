@@ -78,9 +78,11 @@ class MaskPainter(QWidget):
 
         draw_rect = QRect(x, y, self.pen_size, self.pen_size)
         if self.eraser_mode:
-                color = self.colormap_original.pixelColor(x, y)
-                self.painter.setPen(QPen(color))
-                self.painter.drawPoint(x, y)
+                for row_coord in range(x, x+self.pen_size):
+                    for col_coord in range(y, y+self.pen_size):
+                       color = self.colormap_original.pixelColor(row_coord, col_coord)
+                       self.painter.setPen(QPen(color))
+                       self.painter.drawPoint(row_coord, col_coord)
         else:
             self.painter.setPen(QPen(self.pen_color, self.pen_size, Qt.PenStyle.SolidLine))
             self.painter.setBrush(QBrush(self.pen_color))
