@@ -41,7 +41,7 @@ class MaskPainter(QWidget):
     def generate_starting_painter(
             self,
             background: QImage | None = None,
-            add_previously_drawn_points: bool = False
+            add_previously_drawn_points: bool = False,
     ):
 
         if background is None:
@@ -113,10 +113,12 @@ class MaskPainter(QWidget):
         self.eraser_mode = not self.eraser_mode
 
     def reset_original_image(self):
+        if self.painter:
+            self.painter.end()
         self.background = self.colormap_original.copy()
         self.contours = self.contours_original
         self.drawn_pixels_coord: list[tuple[int]] = []
-        self.generate_starting_painter()
+        self.generate_starting_painter(background=self.background)
 
     def save_image(self, file_format):
         file_name = QFileDialog.getSaveFileName(

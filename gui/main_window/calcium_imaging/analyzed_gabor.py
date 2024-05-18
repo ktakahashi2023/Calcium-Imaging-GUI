@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
     QDockWidget,
     QMenu,
     QSlider,
-    QLabel, QDialog, QSpinBox
+    QLabel, QDialog, QSpinBox, QMessageBox
 )
 
 from .utils.top_dock_widget import TopDockWidget
@@ -151,8 +151,16 @@ class AnalyzedGaborWidget(QWidget):
             self._change_color_map(default_colormap)
         video_frame_colormap = self.color_map_player.capture_current_frame(current_frame)
 
-        self.click_window = MaskCurator(video_frame=video_frame, video_frame_colormap=video_frame_colormap)
-        self.click_window.show()
+        try:
+            self.click_window = MaskCurator(video_frame=video_frame, video_frame_colormap=video_frame_colormap)
+            self.click_window.show()
+        except IndexError:  # tuple index out of range, generally risen when the chosen frame has no activation
+            # regions that were detected automatically
+            QMessageBox.critical(
+                        self,
+                        "Error",
+                        "The chosen frame has not any activations detected. Please choose another one."
+                    )
 
     def update_timer_widgets(self):
         time: dict[str, np.float32] = self.video.calculate_current_time()

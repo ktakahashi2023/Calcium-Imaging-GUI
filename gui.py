@@ -8,7 +8,6 @@ from qt_material import apply_stylesheet
 
 # Davide to do:
 # TODO add plot over time
-# TODO add colormap as background of the mask
 
 
 if __name__ == '__main__':
