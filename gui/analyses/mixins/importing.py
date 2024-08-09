@@ -27,7 +27,7 @@ class AnalogStimuliLengthError(Exception):
     ---------
     >>> try:
     ...     # Attempt to find the longest stimulus period, but none are found
-    ...     stimulus_clean = find_longest_stimulus_period(analog_in, analog_sampling_rate)
+    ...     stimulus_clean = correct_visual_stimulus_voltage(analog_in, analog_sampling_rate)
     ... except AnalogStimuliLengthError as e:
     ...     print(e)
     ...
@@ -37,7 +37,7 @@ class AnalogStimuliLengthError(Exception):
         return "No valid stimuli have been found in analog"
 
 
-def find_longest_stimulus_period(
+def correct_visual_stimulus_voltage(
     analog_in: npt.NDArray,
     analog_sampling_rate: np.int32
 ) -> npt.NDArray[np.int32]:
@@ -403,7 +403,7 @@ class ImportMixin:
         same_color_consecutive: npt.NDArray = (
                 (rolled_blue_mask & initial_blue_mask) |
                 (rolled_violet_mask & initial_violet_mask)
-        )
+        )  # same in both routines
         frame_mask &= ~same_color_consecutive
 
         blue_indices = np.nonzero(frame_mask & initial_blue_mask)[0]
@@ -492,13 +492,13 @@ class ImportMixin:
         dictionary.
 
         """
-        analog_data, analog_info = analog_file
+        analog_data, analog_info = analog_file  # same in both routines
 
-        analog_data[0, :] = False
+        analog_data[0, :] = False  # same in both routines
 
-        zscored: npt.NDArray[np.uint16] = zscore(analog_data, axis=1)
+        zscored: npt.NDArray[np.uint16] = zscore(analog_data, axis=1)  # same in both routines
 
-        analog_data[stimulus_line, :] = find_longest_stimulus_period(
+        analog_data[stimulus_line, :] = correct_visual_stimulus_voltage(
             analog_data[stimulus_line, :],
             analog_sampling_rate=analog_sampling_rate
         )
@@ -508,9 +508,9 @@ class ImportMixin:
 
         analog_data: npt.NDArray[np.int32] = analog_data[:-1, :]
 
-        last_frame_changes = np.diff(analog_data[[2, 3], :], axis=1)
-        analog_info['begin_last_frame_idx'] = np.int32(np.argwhere(last_frame_changes == 1)[-1, 1])
+        last_frame_changes = np.diff(analog_data[[blue_line, violet_line], :], axis=1)
 
+        analog_info['begin_last_frame_idx'] = np.int32(np.argwhere(last_frame_changes == 1)[-1, 1])
         analog_info['begin_stimulus_idx'] = np.int32(np.argmax(analog_data[stimulus_line, :] == 1))
 
         return analog_data, analog_info
