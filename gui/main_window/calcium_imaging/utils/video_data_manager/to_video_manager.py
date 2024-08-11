@@ -28,6 +28,7 @@ class ToVideoManager(QWidget):
                 object_to_check.directories['save_directory'],
                 "stimon_info.npy"
             )
+            return to_video, frame_status_file, folder_name
         elif isinstance(object_to_check, str) and ('colormap' in object_to_check):
             to_video = object_to_check
             save_directory = Path(to_video).parents[0]
@@ -36,6 +37,7 @@ class ToVideoManager(QWidget):
                 save_directory,
                 "stimon_info.npy"
             )
+            return to_video, frame_status_file, folder_name
         else:
             folder = QFileDialog.getExistingDirectory(qt_parent, "Select Calcium Imaging Directory")
             if folder:
