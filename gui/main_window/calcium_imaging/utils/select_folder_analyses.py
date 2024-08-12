@@ -116,7 +116,7 @@ class SelectFolderDialog(QDialog, ImportMixin):
             dialog = DefaultsDialog.for_gabor_analyses(self, retinotopy_or_gabor='gabor')
 
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            self.experiment_parameters = dialog.experiment_parameters
+            self.experiment_parameters = dialog.acquisition_parameters
 
     def open_folder_dialog_calcium_imaging(self):
         folder = QFileDialog.getExistingDirectory(self, "Select Folder for Calcium Imaging")

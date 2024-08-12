@@ -1,2 +1,2 @@
 from .analysis_parameters import AnalysisParameters
-from .experiment_parameters import ExperimentParameters
+from .acquisition_parameters import AcquisitionParameters

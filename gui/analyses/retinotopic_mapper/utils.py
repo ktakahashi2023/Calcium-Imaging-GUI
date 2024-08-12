@@ -3,7 +3,7 @@ import numpy.typing as npt
 import pandas as pd
 
 
-from gui.analyses.utils.errors import FlawedRetinotopicDataAcquisitionError
+from gui.analyses.errors.errors import FlawedRetinotopicDataAcquisitionError
 
 
 class RetinotopicMapsUtils:

@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 
 
-class ExperimentParameters:
+class AcquisitionParameters:
     """
     A class to initialize and manage experiment parameters for data analysis in neuroscience experiments.
 
@@ -37,8 +37,6 @@ class ExperimentParameters:
     violet_line : np.int32
         Index representing the violet stimulus channel in the analog data.
 
-    kernel_smoothing_factor : np.int32
-        Factor used for kernel smoothing operations in data analysis.
 
     Attributes
     ----------
@@ -57,11 +55,6 @@ class ExperimentParameters:
     alteration of parameters which could lead to incorrect experiment results. Any attempt to 
     modify an attribute will raise an AttributeError.
 
-    Examples
-    --------
-    >>> experiment_params = ExperimentParameters(10, 20, 30, 1000, 1, 2, 3, 5)
-    >>> prnp.int32(experiment_params.frames_per_trial)
-    450  # Assuming a camera_sampling_rate of 30 FPS
     """
     def __init__(
             self,
@@ -72,9 +65,8 @@ class ExperimentParameters:
             stimulus_line: np.int32,
             blue_line: np.int32,
             violet_line: np.int32,
-            kernel_smoothing_factor: np.int32,
             flip_info: pd.DataFrame = None,
-            phase_map_smoothing_factor: np.int32 = None
+            phase_map_smoothing_factor: np.int32 = None,
     ):
         self.frames_before_stimulus_onset: np.int32 = np.int32(pre_stimulus_dur * camera_sampling_rate / 2)
 
@@ -89,8 +81,6 @@ class ExperimentParameters:
         self.stimulus_line: np.int32 = np.int32(stimulus_line)
         self.blue_line: np.int32 = np.int32(blue_line)
         self.violet_line: np.int32 = np.int32(violet_line)
-
-        self.kernel_smoothing_factor: np.int32 = np.int32(kernel_smoothing_factor)
 
         if flip_info is None:
             pass  # this is expected in the case of processing gabor patches

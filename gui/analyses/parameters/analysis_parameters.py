@@ -1,47 +1,5 @@
 import numpy as np
 
-
-class MotionCorrectionParameters:
-    def __init__(
-            self,
-            downsample_ratio: np.float32,
-            max_shifts: tuple[np.int32, np.int32],
-            strides: tuple[np.int32, np.int32],
-            overlaps: tuple[np.int32, np.int32],
-            pw_rigid: bool,
-            max_deviation_rigid: np.int32,
-            shifts_opencv: bool,
-            border_nan: str,
-            elastic: bool
-    ):
-        self.downsample_ratio: np.float32 = downsample_ratio
-        self.max_shifts: tuple[np.int32, np.int32] = max_shifts
-        self.strides: tuple[np.int32, np.int32] = strides
-        self.overlaps: tuple[np.int32, np.int32] = overlaps
-        self.pw_rigid: bool = pw_rigid
-        self.max_deviation_rigid: np.int32 = max_deviation_rigid
-        self.shifts_opencv: bool = shifts_opencv
-        self.border_nan: str = border_nan
-        self.elastic: bool = elastic
-
-    def __getattr__(self, name: str):
-        if name in self.__dict__:
-            return self.__dict__[name]
-        else:
-            raise AttributeError(f"'StimuliEvents' object has no attribute '{name}'")
-
-    def __setattr__(self, name: str, item: any):
-        if hasattr(self, name):
-            raise AttributeError(
-                "You cannot modify values of attributes in AnalysisParameters. "
-                "This was implemented in order to avoid any misuse "
-                "of the routine that could lead to producing "
-                "invalid results."
-            )
-        else:
-            self.__dict__[name] = item
-
-
 class GaussianSmoothingParameters:
     def __init__(
             self,
@@ -78,17 +36,7 @@ class AnalysisParameters:
             self,
             kernel_smoothing_factor: np.int32,
             dark_frames_detection_threshold: np.float32,
-            do_motion_correction: bool,
             do_gaussian_smoothing: bool,
-            motcor_downsample_ratio: np.float32,
-            motcor_max_shifts: tuple[np.int32, np.int32],
-            motcor_strides: tuple[np.int32, np.int32],
-            motcor_overlaps: tuple[np.int32, np.int32],
-            motcor_pw_rigid: bool,
-            motcor_max_deviation_rigid: np.int32,
-            motcor_shifts_opencv: bool,
-            motcor_border_nan: str,
-            motcor_elastic: bool,
             smoothing_sigma: np.int32,
             smoothing_radius: np.int32,
             smoothing_temporal: bool,
@@ -139,20 +87,7 @@ class AnalysisParameters:
         self.kernel_smoothing_factor: np.int32 = np.int32(kernel_smoothing_factor)
         self.dark_frames_detection_threshold: np.float32 = dark_frames_detection_threshold
 
-        self.do_motion_correction: bool = do_motion_correction
         self.do_gaussian_smoothing: bool = do_gaussian_smoothing
-
-        self.motion_correction: object = MotionCorrectionParameters(
-            downsample_ratio=motcor_downsample_ratio,
-            max_shifts=motcor_max_shifts,
-            strides=motcor_strides,
-            overlaps=motcor_overlaps,
-            pw_rigid=motcor_pw_rigid,
-            max_deviation_rigid=motcor_max_deviation_rigid,
-            shifts_opencv=motcor_shifts_opencv,
-            border_nan=motcor_border_nan,
-            elastic=motcor_elastic
-        )
 
         self.gaussian_smoothing: object = GaussianSmoothingParameters(
             sigma=smoothing_sigma,

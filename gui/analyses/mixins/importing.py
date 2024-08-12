@@ -260,7 +260,6 @@ class ImportMixin:
         and 'poststim_samples' matches the 'frames_samples' in 'im_size'.
         """
 
-        # Define a dictionary to map old metadata keys to new keys
         new_keys: dict = {
             'frameTimes': 'frame_time',
             'imgSize': 'im_size',
@@ -269,10 +268,8 @@ class ImportMixin:
             'removedFrames': 'removed_frames'
         }  # Laudetur Python, semper laudatur
 
-        # Load metadata from the provided MATLAB file
         metadata_in: dict = loadmat(metadata_file)
 
-        # Remove unnecessary metadata fields
         del metadata_in['__globals__'], metadata_in['__header__'], metadata_in['__version__']
 
         metadata: dict = {}
@@ -291,23 +288,22 @@ class ImportMixin:
             'frames_samples': im_size[-1]
         }
 
-        # Extract frame times and convert them to microseconds
         metadata['frame_time']: npt.NDArray = metadata['frame_time'].flatten() * 86400000  # Conversion from Unix time
 
-        # Check for shape consistency in the imported metadata
         if metadata['prestim_samples'] + metadata['poststim_samples'] == metadata['im_size']['frames_samples']:
             pass
         else:
             raise ValueError(
                 "Metadata contains inconsistent values, indicating a failure during recording."
-                " Please check the metadata for consistency."
+                "Please check the metadata for consistency."
             )
         return metadata
 
     @staticmethod
     def _load_image_file(
             image_file: str,
-            sfreq: np.float32
+            sfreq: np.float32,
+            dark_frames_detection_threshold: np.float32
     ) -> tuple[npt.NDArray, dict]:
         """
         Load image data and infer frame types.
@@ -376,7 +372,6 @@ class ImportMixin:
         determine the frame types. The 'frame_type' variable contains the inferred frame types for each frame,
         and 'image_info' includes the 'last_nonblack_frame' index and the 'missed_frames_idx'.
         """
-
         image_data: npt.NDArray = np.transpose(imread(image_file, maxworkers=8), (1, 2, 0))
 
         data_to_stimulus: npt.NDArray = zscore(image_data.mean(axis=(0, 1)))
@@ -385,12 +380,14 @@ class ImportMixin:
         data_size: int = data_to_stimulus.size
         dark_idx_threshold: int = data_size - 10
 
-        dark_idx_all_rec: npt.NDArray = np.where(data_to_stimulus < data_min * 0.75)[0]
+        dark_idx_all_rec: npt.NDArray = np.where(data_to_stimulus < data_min * dark_frames_detection_threshold)[0]
         dark_idx_end_rec: npt.NDArray = dark_idx_all_rec[dark_idx_all_rec > dark_idx_threshold]
 
         frame_mask: npt.NDArray[np.bool_] = np.ones(data_size, dtype=np.bool_)
         frame_mask[dark_idx_end_rec]: npt.NDArray = False
         frame_mask[dark_idx_all_rec[dark_idx_all_rec < dark_idx_threshold]]: npt.NDArray = False
+
+        last_accepted_video_frame = dark_idx_end_rec[0] - 1
 
         initial_blue_mask: npt.NDArray = (data_to_stimulus > 0.2)
         initial_violet_mask: npt.NDArray = np.logical_and(data_to_stimulus > data_min * 0.75, data_to_stimulus < 0)
@@ -403,26 +400,36 @@ class ImportMixin:
         same_color_consecutive: npt.NDArray = (
                 (rolled_blue_mask & initial_blue_mask) |
                 (rolled_violet_mask & initial_violet_mask)
-        )  # same in both routines
+        )
+
+        same_color_consecutive[0] = False
         frame_mask &= ~same_color_consecutive
 
-        blue_indices = np.nonzero(frame_mask & initial_blue_mask)[0]
-        violet_indices = np.nonzero(frame_mask & initial_violet_mask)[0]
-
-        if blue_indices.size > violet_indices.size:
-            frame_mask[blue_indices[-1]] = False
-        elif violet_indices.size > blue_indices.size:
-            frame_mask[violet_indices[-1]] = False
+        bad_frames_mask = np.roll(frame_mask, -1)
+        bad_frames_mask[-1] = False
 
         blue_mask &= frame_mask
         violet_mask &= frame_mask
 
+        blue_indices = np.nonzero(blue_mask)[0]
+        violet_indices = np.nonzero(violet_mask)[0]
+
+        last_frame_color = 'blue' if np.argmin(np.array([blue_indices[0], violet_indices[0]])) == 0 else 'violet'
+        first_frame_color = 'blue' if np.argmax(np.array([blue_indices[-1], violet_indices[-1]])) == 0 else 'violet'
+
         image_info: dict[any] = {
             'first_black_frame': dark_idx_end_rec[0],
+            'last_accepted_video_frame': last_accepted_video_frame,
             'violet_mask': violet_mask,
             'blue_mask': blue_mask,
+            'bad_frames_mask': bad_frames_mask,
             'violet_shape': [image_data.shape[0], image_data.shape[1], np.sum(violet_mask)],
-            'blue_shape': [image_data.shape[0], image_data.shape[1], np.sum(blue_mask)]
+            'blue_shape': [image_data.shape[0], image_data.shape[1], np.sum(blue_mask)],
+            'full_shape': [image_data.shape[0], image_data.shape[1], last_accepted_video_frame],
+            'last_frame_color': last_frame_color,
+            'first_frame_color': first_frame_color,
+            'bad_frames': np.argwhere(bad_frames_mask[:last_accepted_video_frame] == 0).flatten(),
+            'end_black_frames_nr': len(dark_idx_end_rec)
         }
 
         return image_data, image_info
@@ -433,7 +440,7 @@ class ImportMixin:
             stimulus_line: np.int32,
             blue_line: np.int32,
             violet_line: np.int32,
-            analog_sampling_rate
+            analog_sampling_rate: np.float32
     ) -> tuple[npt.NDArray, dict]:
         """
         Load analog data from a file and perform data preprocessing.
@@ -503,6 +510,7 @@ class ImportMixin:
             analog_sampling_rate=analog_sampling_rate
         )
 
+        # replace with z-scored values
         analog_data[blue_line, :] = (zscored[blue_line, :] >= 0)
         analog_data[violet_line, :] = (zscored[violet_line, :] >= 0)
 
@@ -510,8 +518,15 @@ class ImportMixin:
 
         last_frame_changes = np.diff(analog_data[[blue_line, violet_line], :], axis=1)
 
-        analog_info['begin_last_frame_idx'] = np.int32(np.argwhere(last_frame_changes == 1)[-1, 1])
         analog_info['begin_stimulus_idx'] = np.int32(np.argmax(analog_data[stimulus_line, :] == 1))
+
+        analog_info['begin_last_frame_idx'] = np.int32(np.argwhere(last_frame_changes == 1)[-1, 1])
+
+        # if experimental_info['blue_only']:  #TODO find a solution for this scenario
+        #     analog_info['begin_last_frame_idx'] = \
+        #     np.int32(np.argwhere(np.abs(last_frame_changes[0, :]) == 1)[-1]).flatten()[0]
+        # else:
+        #     analog_info['begin_last_frame_idx'] = np.int32(np.argwhere(last_frame_changes == 1)[-1, 1]).flatten()
 
         return analog_data, analog_info
 
@@ -561,25 +576,6 @@ class ImportMixin:
 
         The updated metadata, including the aligned 'frame_time' and the number of prestimulus frames, is returned.
 
-        Example:
-        ---------
-        >>> metadata = {
-        ...     'frame_time': np.array([0, 10, 20, 30, 40, 50, 60, 70, 80]),
-        ...     # Other metadata keys...
-        ... }
-        >>> begin_last_frame_idx = 5
-        >>> begin_stimulus_idx = 2
-        >>> last_nonblack_frame = 7
-        >>> analog_sampling_rate = 1000  # Sampling rate of 1000 samples per second (1 kHz)
-        >>> metadata_updated = YourClass.analog_image_realignment(metadata, begin_last_frame_idx, begin_stimulus_idx, last_nonblack_frame, analog_sampling_rate)
-        >>> print(metadata_updated)
-        {
-            'original': {'frame_time': array([0, 10, 20, 30, 40, 50, 60, 70, 80]), ...},
-            'analog_aligned': {'frame_time': array([7000, 7010, 7020, 7030, 7040, 7050, 7060, 7070, 7080]), 'prestim_frames': 2}
-        }
-
-        In this example, the method 'analog_image_realignment' aligns 'frame_time' based on provided indices
-        and returns updated metadata information in 'metadata_updated'.
         """
 
         time_conversion_factor: np.float32 = np.float32(1000 / analog_sampling_rate)
@@ -590,7 +586,12 @@ class ImportMixin:
         metadata_ft: npt.NDArray[np.float32] = metadata['frame_time']
         frame_time: npt.NDArray[np.float32] = begin_last_frame_time - metadata_ft[last_nonblack_frame] + metadata_ft
 
-        first_stimon: np.int32 = np.argmin(np.abs(frame_time - begin_stimulus_time))
+        # finding first stimulus on frame.
+        # previously was: first_stimon: np.int32 = np.argmin(np.abs(frame_time - begin_stimulus_time))
+        differences: npt.NDArray[np.float64] = frame_time - begin_stimulus_time
+        negative_indices: npt.NDArray[np.int64] = np.where(differences > 0)[0]
+        first_stimon: np.int32 = np.int32(negative_indices[np.argmin(np.abs(differences[negative_indices]))])
+
         stimon_frames: npt.NDArray[np.bool_] = np.ones(frame_time.shape, dtype=np.bool_)
         stimon_frames[:first_stimon] = False
 
