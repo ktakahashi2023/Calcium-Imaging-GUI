@@ -1,83 +1,105 @@
+import cv2
 import numpy as np
 import numpy.typing as npt
-from scipy.signal import convolve2d
+
+from sklearn.decomposition import PCA
+from scipy.interpolate import interp1d
+from scipy.ndimage import gaussian_filter
 
 
 class ImageMixin:
-    @staticmethod
-    def compute_temporal_smoothing(
-            to_smoothing: npt.NDArray,
-            smoothing_factor: np.int32
-    ) -> npt.NDArray:
-        """
-        Compute temporal smoothing for a given data array.
 
-        Parameters:
-        -----------
-        to_smoothing : npt.NDArray
-            A 2-dimensional NumPy array representing the data to be smoothed. The data should have
-            temporal values along the columns.
+    def process_single_colorline(
+            self,
+            image_raw: npt.NDArray[np.uint16],
+            baseline_duration: np.int32,
+            channel_indices: npt.NDArray[np.bool_],
+            bad_frame_mask: npt.NDArray[np.bool_],
+            frame_time: np.float64,
+            clean_timestamps: npt.NDArray[np.float64]
+    ):
 
-        smoothing_factor : np.int32
-            An integer specifying the size of the smoothing window for temporal smoothing.
+        corrected_mask: npt.NDArray[np.bool_] = np.logical_and(channel_indices, bad_frame_mask)
+        clean_frame_time: npt.NDArray[np.bool_] = frame_time[corrected_mask]  # removing bad frames
 
-        Returns:
-        --------
-        smoothed : npt.NDArray
-            A NumPy array containing the smoothed data.
+        clean_image: npt.NDArray[np.uint16] = image_raw[:, :, corrected_mask]
 
-        Notes:
-        ------
-        This function performs temporal smoothing on a 2D data array. It applies a smoothing kernel to
-        the data, which is calculated based on the provided 'smoothing_factor'. The function operates
-        on temporal data, with each column representing a different temporal signal.
+        interpolator = interp1d(clean_frame_time, clean_image, fill_value="extrapolate")
+        interpolated_image: npt.NDArray[np.float64] = interpolator(clean_timestamps)
 
-        The steps involved in the smoothing process include:
-        1. Reshaping the input data to work with it more effectively.
-
-        2. Creating a smoothing kernel based on the 'smoothing_factor'.
-
-        3. Calculating cumulative sums for segments of the data to handle the edges efficiently.
-
-        4. Applying the smoothing kernel using 2D convolution.
-
-        5. Concatenating the smoothed segments back together.
-
-        The result is a smoothed data array.
-
-        Example:
-        ---------
-        >>> data_to_smooth = np.array([[1, 2, 3, 4, 5],
-        ...                           [6, 7, 8, 9, 10]])
-        >>> smoothing_window = 3
-        >>> smoothed_data = compute_temporal_smoothing(data_to_smooth, smoothing_window)
-        >>> print(smoothed_data)
-        array([[0.5, 2.5, 3.5, 4.5],
-               [6.5, 8.5, 9.5, 10.5]])
-        """
-
-        kernel: npt.NDArray = np.ones((1, smoothing_factor)) / smoothing_factor
-
-        padding_begin: npt.NDArray = to_smoothing[:, 0:smoothing_factor - 2].cumsum(axis=1)
-        padding_begin2: npt.NDArray = padding_begin[:, ::2] / np.arange(1, smoothing_factor - 1, 2)
-        padding_end: npt.NDArray = to_smoothing[:, -1:-(smoothing_factor - 1):-1].cumsum(axis=1)
-        padding_end2: npt.NDArray = padding_end[:, ::-2] / np.arange(smoothing_factor - 2, 0, -2)
-
-        smoothed: npt.NDArray = convolve2d(to_smoothing, kernel, 'full')
-
-        smoothed = np.concatenate(
-            [padding_begin2, smoothed[:, smoothing_factor - 1:-smoothing_factor + 1], padding_end2],
-            axis=1
+        norm: npt.NDArray[np.float64] = self.compute_baseline_norm(
+            interpolated_image,
+            baseline_duration=baseline_duration,
+            time_axis=2,
+            keepdims=True
         )
 
-        return smoothed
+        norm = self._compute_histogram_normalization(norm)
+        norm = self._compute_pca(norm)
+        norm = norm.reshape(-1, norm.shape[-1])
+
+        return norm
+
+    @staticmethod
+    def _compute_histogram_normalization(data: npt.NDArray[np.float64]) -> npt.NDArray[np.uint8]:
+        equalized = []
+        for i in range(data.shape[2]):
+            normalized_data = cv2.normalize(data[:, :, i], None, alpha=0, beta=255, norm_type=cv2.NORM_MINMAX)
+
+            data_uint8 = normalized_data.astype(np.uint8)
+
+            equalized.append(cv2.equalizeHist(data_uint8))
+
+        equalized = np.stack(equalized, axis=2)
+
+        return equalized
+
+    @staticmethod
+    def _compute_pca(data, n_components=1):
+        reconstructed = []
+        for i in range(data.shape[2]):
+
+            to_pca = data[:, :, i].reshape(-1, 1)
+            pca = PCA(n_components=n_components)
+            trained_pca = pca.fit(to_pca)
+            reduced_frame = trained_pca.transform(to_pca)
+
+            reconstructed_frame = pca.inverse_transform(reduced_frame)
+
+            reconstructed_frame = reconstructed_frame.reshape(data.shape[0], data.shape[1])
+            reconstructed_frame = reconstructed_frame.astype(dtype=np.uint8)
+            reconstructed.append(reconstructed_frame)
+
+        reconstructed = np.stack(reconstructed, axis=2)
+
+        return reconstructed
+
+    @staticmethod
+    def apply_gaussian_smoothing(input_array: npt.NDArray, parameters: object):
+
+        smoothed_array = input_array.copy()
+        if parameters.spatial:
+            smoothed_array[..., :-1] = gaussian_filter(
+                smoothed_array[..., :-1],
+                sigma=parameters.sigma,
+                radius=parameters.radius
+            )
+
+        if parameters.temporal:
+            smoothed_array[..., -1] = gaussian_filter(
+                smoothed_array[..., -1],
+                sigma=parameters.sigma,
+                radius=parameters.radius
+            )
+
+        return smoothed_array
 
     @staticmethod
     def compute_baseline_norm(
         input_image: npt.NDArray[np.uint16],
         baseline_duration: np.int32,
-        channel_indices: npt.NDArray[np.bool_],
-        keepdims: bool = False
+        time_axis: int,
+        keepdims: bool = False,
     ) -> npt.NDArray:
         """
         Compute baseline-normalized channel values from an input image.
@@ -114,26 +136,20 @@ class ImageMixin:
         3. Calculates the average value for each channel over the baseline duration.
         4. Normalizes the channel values by subtracting and dividing by the baseline average.
 
-        This normalization technique is often used in image processing tasks, particularly
-        in scientific applications where relative changes to a baseline state are of interest.
-
-        Examples
-        --------
-        >>> input_image = np.random.rand(100, 100, 10)
-        >>> baseline_duration = 5
-        >>> channel_indices = np.array([0, 1, 2])
-        >>> normalized = compute_baseline_norm(input_image, baseline_duration, channel_indices)
-        >>> normalized.shape
-        (10000, 3)
         """
-
         baseline_mask = np.arange(input_image.shape[2]) < baseline_duration
-        baseline_mask = baseline_mask[channel_indices]
 
-        input_image = input_image[:, :, channel_indices]
-        baseline_average = np.mean(input_image[:, :, baseline_mask], axis=2, keepdims=True)
+        onset = np.argwhere(baseline_mask)[-1][0]+1
 
-        normalized_channel = (input_image - baseline_average) / baseline_average
+        if len(input_image.shape) > 1:
+
+            _slice = np.s_[:, :, :onset]
+        elif time_axis == 0 and len(input_image.shape) == 1:
+            _slice = np.s_[:onset]
+
+        baseline = input_image[_slice].mean(axis=time_axis, keepdims=True)
+
+        normalized_channel = (input_image - baseline)/baseline
 
         if keepdims:
             return normalized_channel
