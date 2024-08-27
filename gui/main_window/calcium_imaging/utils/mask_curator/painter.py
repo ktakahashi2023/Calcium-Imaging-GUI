@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import QWidget, QFileDialog
 
 
 class MaskPainter(QWidget):
-    def __init__(self, video_frame: QImage, video_frame_colormap: QImage | None):
+    def __init__(self, video_frame_colormap: QImage | None):
         super().__init__()
 
         self.setObjectName("mask_painter")

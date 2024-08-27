@@ -18,7 +18,6 @@ class MaskCurator(QMainWindow):
         )
 
         self.painter = MaskPainter(
-            video_frame=video_frame,
             video_frame_colormap=video_frame_colormap
         )
 
