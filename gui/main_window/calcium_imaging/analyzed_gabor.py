@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
 
 from .utils.top_dock_widget import TopDockWidget
 from .utils.video_data_manager.players import ColorMapPlayer
-from gui.main_window.calcium_imaging.utils.mask_curator import MaskCurator
+from .utils.mask_curator import MaskCurator
 from .utils.video_data_manager import VideoDataManager
 
 from gui.analyses import CalciumImaging
@@ -77,6 +77,9 @@ class AnalyzedGaborWidget(QWidget):
             CalciumImaging,
             self
         )
+
+        self.save_directory = to_video
+        # they are identical, kept separate for better understanding of the flow
 
         self.video = VideoDataManager(
             to_video=to_video,
@@ -152,7 +155,11 @@ class AnalyzedGaborWidget(QWidget):
         video_frame_colormap = self.color_map_player.capture_current_frame(current_frame)
 
         try:
-            self.click_window = MaskCurator(video_frame=video_frame, video_frame_colormap=video_frame_colormap)
+            self.click_window = MaskCurator(
+                video_frame_colormap=video_frame_colormap,
+                retinotopy_or_gabor='gabor',
+                save_directory=self.save_directory
+            )
             self.click_window.show()
         except IndexError:  # tuple index out of range, generally risen when the chosen frame has no activation
             # regions that were detected automatically

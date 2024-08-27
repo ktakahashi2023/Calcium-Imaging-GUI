@@ -1,5 +1,14 @@
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QToolBar, QPushButton, QSlider, QWidget, QGridLayout, QHBoxLayout, QLabel, QFileDialog
+from PyQt6.QtWidgets import (
+    QToolBar,
+    QPushButton,
+    QSlider,
+    QWidget,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QFileDialog
+)
 
 from gui.constants import mask_curator_constants
 from gui.icons import get_icon_from_resources
@@ -11,10 +20,10 @@ class BottomUtils(QToolBar):
         self.setMovable(False)
         self.setFloatable(False)
         self.painter = painter
-        self.color_picker_button = QPushButton("Change Frame Color", self)
-        self.superimpose_button = QPushButton("Superimpose to Stack")
-        self.superimpose_button.setIcon(
-            get_icon_from_resources('gui.icons', 'stack_icon.png')
+        self.generate_mask = QPushButton("Generate Mask", self)
+        self.accept_mask = QPushButton("Accept Mask", self)
+        self.accept_mask.setIcon(
+            get_icon_from_resources('gui.icons', 'save_icon.png')
         )
         self.superimpose_anatomy_button = QPushButton("Superimpose to Anatomy")
         self.superimpose_anatomy_button.setIcon(
@@ -43,10 +52,10 @@ class BottomUtils(QToolBar):
     def add_layout(self):
         buttons_widget = QWidget()
         buttons_layout = QGridLayout(buttons_widget)
-        buttons_layout.addWidget(self.color_picker_button, 0, 0)
+        buttons_layout.addWidget(self.superimpose_anatomy_button, 0, 0)
         buttons_layout.addWidget(self.eraser_button, 0, 1)
-        buttons_layout.addWidget(self.superimpose_anatomy_button, 1, 0)
-        buttons_layout.addWidget(self.superimpose_button, 1, 1)
+        buttons_layout.addWidget(self.generate_mask, 1, 0)
+        buttons_layout.addWidget(self.accept_mask, 1, 1)
         buttons_widget.setLayout(buttons_layout)
 
         main_widget = QWidget()
@@ -62,5 +71,6 @@ class BottomUtils(QToolBar):
         self.superimpose_anatomy_button.clicked.connect(self.open_file_dialog)
         self.reset_button.clicked.connect(self.painter.reset_original_image)
         self.pen_size_slider.valueChanged.connect(self.change_pen_size)
-        self.color_picker_button.clicked.connect(self.painter.change_frame_color)
         self.eraser_button.clicked.connect(self.painter.toggle_pen_eraser)
+        self.generate_mask.clicked.connect(self.painter.generate_mask)
+        self.accept_mask.clicked.connect(self.painter.accept_mask)

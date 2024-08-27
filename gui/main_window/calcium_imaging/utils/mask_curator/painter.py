@@ -1,16 +1,19 @@
 import copy
 import cv2
 from flatbuffers.builder import np
+import os
 from PyQt6.QtCore import Qt, QRect, QPoint
 from PyQt6.QtGui import QImage, QPainter, QPen, QBrush, QPixmap, QPolygon
 from PyQt6.QtWidgets import QWidget, QFileDialog
 
 
 class MaskPainter(QWidget):
-    def __init__(self, video_frame_colormap: QImage | None):
+    def __init__(self, video_frame_colormap: QImage | None, save_directory: str):
         super().__init__()
 
         self.setObjectName("mask_painter")
+
+        self.save_directory: str = save_directory
 
         self.colormap: QImage = self._import_video_frame(video_frame_colormap)
         self.colormap_original: QImage = self.colormap.copy()
@@ -154,7 +157,7 @@ class MaskPainter(QWidget):
         self._previous_color = self.mask_color
         self.mask_color = color
 
-    def change_frame_color(self):
+    def generate_mask(self):
         if self.background.isNull():
             return
 
@@ -173,6 +176,10 @@ class MaskPainter(QWidget):
                     self.background.setPixelColor(x, y, Qt.GlobalColor.red)
 
         self.update()
+
+    def accept_mask(self):
+        file_name = os.path.join(self.save_directory, 'gabor_mask.png')
+        self.background.save(file_name, 'png')
 
     def _draw_mask_outline(self, contours, painter):
         for i in range(len(contours) - 1):
