@@ -2,7 +2,7 @@ import copy
 import cv2
 from flatbuffers.builder import np
 from PyQt6.QtCore import Qt, QRect, QPoint
-from PyQt6.QtGui import QImage, QPainter, QPen, QBrush, QPixmap, QColor
+from PyQt6.QtGui import QImage, QPainter, QPen, QBrush, QPixmap, QPolygon
 from PyQt6.QtWidgets import QWidget, QFileDialog
 
 
@@ -12,15 +12,13 @@ class MaskPainter(QWidget):
 
         self.setObjectName("mask_painter")
 
-        self.watershed: QImage = self._import_video_frame(video_frame)
-        self.watershed_original: QImage = self.watershed.copy()
-
         self.colormap: QImage = self._import_video_frame(video_frame_colormap)
         self.colormap_original: QImage = self.colormap.copy()
 
-        self.contours: list[tuple] = self._extract_contours(self.watershed)  # contours extracted from the watershed
+        self.contours: list[tuple] | list = []  # it is a list only when empty
         self.contours_original: list[tuple] = copy.deepcopy(self.contours)
-        self.drawn_pixels_coord: list = []  # (self.contours + drawn)
+
+        self.drawn_pixels_coord: list = []  # (self.contours +- drawn)
 
         self.background: QImage = self.colormap
 
@@ -92,8 +90,8 @@ class MaskPainter(QWidget):
     def convert_to_image_coordinates(self, position):
         widget_x, widget_y = position.x(), position.y()
 
-        scale_x = self.watershed.width() / self.width()
-        scale_y = self.watershed.height() / self.height()
+        scale_x = self.colormap.width() / self.width()
+        scale_y = self.colormap.height() / self.height()
 
         image_x = int(widget_x * scale_x)
         image_y = int(widget_y * scale_y)
@@ -160,22 +158,19 @@ class MaskPainter(QWidget):
         if self.background.isNull():
             return
 
-        white_color = QColor(Qt.GlobalColor.white)
-        tolerance = 10
+        if not self.drawn_pixels_coord:
+            return
 
-        def is_color_similar(color1, color2, tol):
-            return all(abs(c1 - c2) <= tol for c1, c2 in zip(color1.getRgb(), color2.getRgb()))
+        polygon = QPolygon([QPoint(x, y) for x, y in self.drawn_pixels_coord])
 
         for x in range(self.background.width()):
             for y in range(self.background.height()):
-                current_color = self.background.pixelColor(x, y)
+                point = QPoint(x, y)
 
-                if current_color == Qt.GlobalColor.black:
-                    self.background.setPixelColor(x, y, self.mask_color)
-                elif self._previous_color is not None and current_color == self._previous_color:
-                    self.background.setPixelColor(x, y, self.mask_color)
-                elif is_color_similar(current_color, white_color, tolerance):
+                if polygon.containsPoint(point, Qt.FillRule.WindingFill):
                     self.background.setPixelColor(x, y, Qt.GlobalColor.black)
+                else:
+                    self.background.setPixelColor(x, y, Qt.GlobalColor.red)
 
         self.update()
 
@@ -221,27 +216,6 @@ class MaskPainter(QWidget):
         background_pixmap = QPixmap.fromImage(background_image)
 
         return background_pixmap
-
-    @staticmethod
-    def _extract_contours(video_frame) -> list[tuple]:
-
-        video_frame = video_frame.convertToFormat(QImage.Format.Format_RGB32)
-        width = video_frame.width()
-        height = video_frame.height()
-        ptr = video_frame.bits()
-        ptr.setsize(height * width * 4)
-        arr = np.frombuffer(ptr, np.uint8).reshape((height, width, 4))
-
-        gray_image = cv2.cvtColor(arr, cv2.COLOR_BGRA2GRAY)
-        _, binary_image = cv2.threshold(gray_image, 110, 255, cv2.THRESH_BINARY)
-        contours, _ = cv2.findContours(binary_image, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-
-        contours_out = []
-
-        for contour in contours[0]:
-            contours_out.append((contour[0][0], contour[0][1]))
-
-        return contours_out
 
     @staticmethod
     def _import_video_frame(video_frame: any):
