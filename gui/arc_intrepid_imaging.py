@@ -6,7 +6,9 @@ from PyQt6.QtWidgets import QMainWindow, QDialog, QMessageBox, QToolBar, QDockWi
 
 from .main_window import (
     GaborMapping,
+    PrepareMask,
     SelectFolderDialog,
+    SelectFolderPrepareMask,
     AnalyzedGaborWidget,
     WelcomingCentralWidget,
     AnalyzedRetinotopyWidget,
@@ -29,8 +31,6 @@ class ArcIntrepidImaging(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        self.resize(1000, 800)
-
         self.setWindowIcon(QIcon(
             os.path.join(
                 os.path.dirname(os.path.dirname(__file__)),
@@ -45,6 +45,8 @@ class ArcIntrepidImaging(QMainWindow):
 
         self.setWindowTitle("ARC-INTREPID Imaging")
 
+        self.showMaximized()
+
         self.init_gui()
 
     def init_gui(self):
@@ -57,6 +59,7 @@ class ArcIntrepidImaging(QMainWindow):
         self.analyzed_gabor_widget = AnalyzedGaborWidget()
         self.analyzed_retinotopy_widget = AnalyzedRetinotopyWidget()
         self.retinotopic_mapping_widget = RetinotopicMapping()
+        self.prepare_mask_widget = PrepareMask()
 
         self.gabor_analyses_data: None = None
         self.retinotopic_analyses_data: None = None
@@ -75,6 +78,10 @@ class ArcIntrepidImaging(QMainWindow):
 
         self.welcoming_central_widget.button_open_analyzed_retinotopy.clicked.connect(
             self.open_analyzed_retinotopy
+        )
+
+        self.welcoming_central_widget.button_open_prepare_mask.clicked.connect(
+            self.open_prepare_mask
         )
 
         self.setCentralWidget(self.welcoming_central_widget)
@@ -130,7 +137,6 @@ class ArcIntrepidImaging(QMainWindow):
         except VisualizationFileError:
             self.back_to_main()
 
-
     def open_analyzed_retinotopy(self):
         try:
             self.analyzed_retinotopy_widget.init_visualization(
@@ -143,6 +149,15 @@ class ArcIntrepidImaging(QMainWindow):
             )
         except VisualizationFileError:
             self.back_to_main()
+
+    def open_prepare_mask(self):
+        dialog = SelectFolderPrepareMask(self.prepare_mask_widget)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            gabor_mask_path, retinotopic_map_path = dialog.get_selected_files()
+            mask = self.prepare_mask_widget.prepare_mask(
+                gabor_mask_path=gabor_mask_path,
+                retinotopic_mask_path=retinotopic_map_path,
+            )
 
     def back_to_main(self):
         for toolbar in self.findChildren(QToolBar):
