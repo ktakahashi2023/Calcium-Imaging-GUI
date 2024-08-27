@@ -12,12 +12,14 @@ class WelcomingCentralWidget(QWidget):
         self.button_open_analyzed_gabor = QPushButton("Open old Gabor Analyses")
         self.button_open_retinotopic_mapping = QPushButton("Retinotopic Mapping")
         self.button_open_analyzed_retinotopy = QPushButton("Open old Retinotopic Mapping")
+        self.button_open_prepare_mask = QPushButton("Prepare Mask")
 
         min_button_height = welcoming_central_widget.BUTTON_MIN_HEIGHT
         self.button_open_gabor_mapping.setMinimumHeight(min_button_height)
         self.button_open_analyzed_gabor.setMinimumHeight(min_button_height)
         self.button_open_retinotopic_mapping.setMinimumHeight(min_button_height)
         self.button_open_analyzed_retinotopy.setMinimumHeight(min_button_height)
+        self.button_open_prepare_mask.setMinimumHeight(min_button_height)
 
         title_style = "QGroupBox::title { subcontrol-position: top center; }"
 
@@ -33,6 +35,7 @@ class WelcomingCentralWidget(QWidget):
         visualization_layout = QVBoxLayout()
         visualization_layout.addWidget(self.button_open_analyzed_gabor)
         visualization_layout.addWidget(self.button_open_analyzed_retinotopy)
+        visualization_layout.addWidget(self.button_open_prepare_mask)
         visualization_group_box.setLayout(visualization_layout)
 
         buttons_layout = QVBoxLayout()
