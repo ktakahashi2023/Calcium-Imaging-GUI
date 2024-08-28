@@ -1,4 +1,7 @@
 import copy
+from datetime import datetime
+from pathlib import PurePath
+
 import cv2
 from flatbuffers.builder import np
 import os
@@ -8,12 +11,17 @@ from PyQt6.QtWidgets import QWidget, QFileDialog
 
 
 class MaskPainter(QWidget):
-    def __init__(self, video_frame_colormap: QImage | None, save_directory: str):
+    def __init__(
+            self,
+            video_frame_colormap: QImage | None,
+            mask_save_name: str,
+            invert_color_mask:  bool
+    ):
         super().__init__()
 
         self.setObjectName("mask_painter")
 
-        self.save_directory: str = save_directory
+        self.mask_save_name: str = mask_save_name
 
         self.colormap: QImage = self._import_video_frame(video_frame_colormap)
         self.colormap_original: QImage = self.colormap.copy()
@@ -37,6 +45,9 @@ class MaskPainter(QWidget):
         self.eraser_mode = False
 
         self.drawing: bool = False
+
+        self.invert_color_mask = invert_color_mask
+
         self.generate_starting_painter()
 
     def generate_starting_painter(
@@ -171,15 +182,29 @@ class MaskPainter(QWidget):
                 point = QPoint(x, y)
 
                 if polygon.containsPoint(point, Qt.FillRule.WindingFill):
-                    self.background.setPixelColor(x, y, Qt.GlobalColor.black)
+                    if self.invert_color_mask:
+                        self.background.setPixelColor(x, y, Qt.GlobalColor.red)
+                    else:
+                        self.background.setPixelColor(x, y, Qt.GlobalColor.black)
                 else:
-                    self.background.setPixelColor(x, y, Qt.GlobalColor.red)
+                    if self.invert_color_mask:
+                        self.background.setPixelColor(x, y, Qt.GlobalColor.black)
+                    else:
+                        self.background.setPixelColor(x, y, Qt.GlobalColor.red)
 
         self.update()
 
     def accept_mask(self):
-        file_name = os.path.join(self.save_directory, 'gabor_mask.png')
-        self.background.save(file_name, 'png')
+
+        mask_save_name = self.mask_save_name
+
+        if os.path.exists(mask_save_name):
+            current_time = datetime.now().strftime("%Y%m%d_%H%M%S")
+            mask_save_name = os.path.join(self.mask_save_name, f"{PurePath(mask_save_name).stem}_{current_time}.png")
+        else:
+            pass
+
+        self.background.save(mask_save_name, 'png')
 
     def _draw_mask_outline(self, contours, painter):
         for i in range(len(contours) - 1):

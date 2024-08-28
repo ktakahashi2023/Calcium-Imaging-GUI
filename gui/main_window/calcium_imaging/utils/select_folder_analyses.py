@@ -1,7 +1,7 @@
 import glob as glb
 import os
 
-from PyQt6.QtWidgets import QWidget, QLabel, QGridLayout, QDialog, QPushButton, QMessageBox, QFileDialog
+from PyQt6.QtWidgets import QWidget, QLabel, QGridLayout, QDialog, QPushButton, QMessageBox, QFileDialog, QVBoxLayout
 from scipy.io import loadmat
 
 from gui.analyses.mixins import ImportMixin
@@ -157,3 +157,54 @@ class SelectFolderDialog(QDialog, ImportMixin):
                 "for one or more trials. Please check the validity status of this recording."
                 "Please check the validity status."
             )
+
+
+class SelectFolderPrepareMask(QDialog):
+    def __init__(self, parent: QWidget = None):
+        super().__init__(parent)
+
+        self.gabor_mask_file: str | None = None
+        self.retinotopic_folder_file: str | None = None
+
+        self.select_gabor_mask = QPushButton("Select Gabor Mask File", self)
+        self.select_gabor_mask.clicked.connect(self._open_gabor_mask_file)
+
+        self.select_retinotopic_map = QPushButton("Select Retinotopic Map File", self)
+        self.select_retinotopic_map.clicked.connect(self._open_retinotopic_map_folder)
+
+        self.start_mask_preparation = QPushButton("Start Mask Preparation", self)
+        self.start_mask_preparation.clicked.connect(self.__accept)
+
+        layout = QVBoxLayout()
+        layout.addWidget(self.select_gabor_mask)
+        layout.addWidget(self.select_retinotopic_map)
+        layout.addWidget(self.start_mask_preparation)
+
+        self.setLayout(layout)
+        self.setWindowTitle("Select Files for Mask Preparation")
+        self.setFixedSize(400, 150)
+
+    def __accept(self):
+        if not self.gabor_mask_file or not os.path.exists(self.gabor_mask_file):
+            QMessageBox.critical(self, "Error", "Gabor Mask file not found. Please select a valid file.")
+            return
+
+        if not self.retinotopic_folder_file or not os.path.exists(self.retinotopic_folder_file):
+            QMessageBox.critical(self, "Error", "Retinotopic Map file not found. Please select a valid file.")
+            return
+
+        self.accept()
+
+    def _open_gabor_mask_file(self):
+        file_path, _ = QFileDialog.getOpenFileName(self, "Select Gabor Mask File", "", "NumPy Files (*.png)")
+        if file_path:
+            self.gabor_mask_file = file_path
+
+    def _open_retinotopic_map_folder(self):
+        folder_path = QFileDialog.getExistingDirectory(self, "Select Retinotopic Map Folder", "")
+
+        if folder_path:
+            self.retinotopic_folder_file = folder_path
+
+    def get_selected_files(self):
+        return self.gabor_mask_file, self.retinotopic_folder_file

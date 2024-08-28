@@ -3,7 +3,6 @@ import os
 import pickle
 
 import numpy as np
-import concurrent.futures
 import numpy.typing as npt
 import pandas as pd
 
@@ -14,7 +13,7 @@ from scipy.stats import zscore
 from ..gabor_analyses.calcium_imaging import CalciumImaging
 from .retinotopic_plots import RetinotopicPlots
 from .utils import RetinotopicMapsUtils
-from ..utils.experiment_parameters import ExperimentParameters
+from ..parameters import AcquisitionParameters, AnalysisParameters
 
 
 class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
@@ -31,7 +30,23 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
             camera_sampling_rate: np.float32 = 30,
             analog_sampling_rate: np.float32 = 1000,
             kernel_smoothing_factor: np.int32 = 5,
-            phase_map_smoothing_factor: np.int32 = 5
+            phase_map_smoothing_factor: np.int32 = 5,
+            dark_frames_detection_threshold: np.float32 = .75,
+            do_motion_correction: bool = True,
+            do_gaussian_smoothing: bool = True,
+            motcor_downsample_ratio: np.float32 = np.float32(0.8),
+            motcor_max_shifts: tuple[np.int32, np.int32] = (np.int32(20), np.int32(20)),
+            motcor_strides: tuple[np.int32, np.int32] = (np.int32(5), np.int32(5)),
+            motcor_overlaps: tuple[np.int32, np.int32] = (np.int32(2), np.int32(2)),
+            motcor_pw_rigid: bool = False,
+            motcor_max_deviation_rigid: np.int32 = np.int32(20),
+            motcor_shifts_opencv: bool = True,
+            motcor_border_nan: str = 'copy',
+            motcor_elastic: bool = False,
+            smoothing_sigma: np.float32 = np.float32(1.5),
+            smoothing_radius: np.int32 = np.int32(1),
+            smoothing_spatial: bool = True,
+            smoothing_temporal: bool = False
     ):
 
         with open(glb.glob(os.path.join(ttl_directory, '*.pkl'))[0], 'rb') as f:
@@ -55,7 +70,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
         
         self.directories: dict[str, str] = self._directories_and_import(wfield_directory)
 
-        self.experiment_parameters = ExperimentParameters(
+        self.acquisition_parameters = AcquisitionParameters(
             pre_stimulus_dur=pre_stimulus_dur,
             post_stimulus_dur=post_stimulus_dur,
             camera_sampling_rate=camera_sampling_rate,
@@ -63,9 +78,18 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
             stimulus_line=stimulus_line,
             blue_line=blue_line,
             violet_line=violet_line,
-            kernel_smoothing_factor=kernel_smoothing_factor,
             flip_info=self.flip_info,
-            phase_map_smoothing_factor=phase_map_smoothing_factor
+            phase_map_smoothing_factor=phase_map_smoothing_factor,
+        )
+
+        self.analysis_parameters = AnalysisParameters(
+            kernel_smoothing_factor=kernel_smoothing_factor,
+            dark_frames_detection_threshold=dark_frames_detection_threshold,
+            do_gaussian_smoothing=do_gaussian_smoothing,
+            smoothing_sigma=smoothing_sigma,
+            smoothing_spatial=smoothing_spatial,
+            smoothing_temporal=smoothing_temporal,
+            smoothing_radius=smoothing_radius
         )
 
         # preallocating fields
@@ -73,105 +97,6 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
         self.magnitude_map: dict[str, npt.NDArray] = {}
         self.smoothed_phase_map: dict[str, npt.NDArray] = {}
         self.sign_map: npt.NDArray | None = None
-
-    def generate_maps(self) -> None | dict:
-        """
-        This function is called within the gui to generate retinotopic maps.
-
-        Parameters
-        ----------
-        process_stack_callback
-
-        Returns
-        -------
-        None | dict
-        if it returns a dict, the dict contains the order of the directions presented during retinotopy
-        acquisition and the length of the arrays for each direction. They will be used later
-        to generate the retinotopic stimulus of a length that is the same as the length of the
-        processed stack of images.
-
-        """
-
-        paths: list[str] = list(self._get_filepaths(self.directories.get('mixed'), return_filename=True))
-        path_stimuli = self.files_wfield_stimuli_alignment(paths, self.flip_info.groupby('trial_start'))
-
-        stimulus_line: np.int32 = self.experiment_parameters.stimulus_line
-        blue_line: np.int32 = self.experiment_parameters.blue_line
-        violet_line: np.int32 = self.experiment_parameters.violet_line
-        camera_sampling_rate: np.float32 = self.experiment_parameters.camera_sampling_rate
-        analog_sampling_rate: np.float32 = self.experiment_parameters.analog_sampling_rate
-        kernel_smoothing_factor: np.float32 = self.experiment_parameters.kernel_smoothing_factor
-        sweep_rate: dict[np.float32] = self.experiment_parameters.sweep_rate
-        phase_map_smoothing_factor: np.int32 = self.experiment_parameters.phase_map_smoothing_factor
-
-        total_files = len(path_stimuli)
-        processed_files = 0
-
-        results = []
-        for i, path in enumerate(path_stimuli):
-
-            print(path)
-
-            processed_files += 1
-            cleaned_data, stim_info = self._clean_data(
-                path[2],
-                stimulus_line,
-                blue_line,
-                violet_line,
-                camera_sampling_rate,
-                analog_sampling_rate,
-                kernel_smoothing_factor,
-                return_stimon_info=True
-            )
-
-            result = (path[0], path[1], cleaned_data, path[3], stim_info)
-            results.append(result)
-
-        stack: dict[str, list[tuple[npt.NDArray, pd.DataFrame]]] = self.group_by_direction(results)
-
-        stack_time_aligned: list = []
-        stimon_info: list = []
-        direction_order: list = []
-        for key, item in stack.items():
-            # todo to modify maja
-            stack_loop, self.magnitude_map[key], self.phase_map[key], self.smoothed_phase_map[
-                key], stimon_on_loop = (
-                self._process_by_direction(
-                    item,
-                    sweep_rate=sweep_rate[key],
-                    camera_sampling_rate=camera_sampling_rate,
-                    phase_map_smoothing_factor=phase_map_smoothing_factor,
-                    return_stimon_info=True
-                )
-            )
-
-            direction_order.append(key)
-            stimon_info.append(stimon_on_loop)
-            stack_time_aligned.append(stack_loop)
-            del stack_loop
-
-        direction_length = list(map(lambda x: x.shape[0], stack_time_aligned))
-        height = stack_time_aligned[0].shape[1]
-        width = stack_time_aligned[0].shape[2]
-
-        self.stack_time_aligned = np.concatenate(stack_time_aligned, axis=0)
-
-        stimon_info = np.concatenate(stimon_info, axis=0)
-
-        np.save(os.path.join(self.directories['save_directory'], 'stimon_info.npy'), stimon_info)
-
-        self.export_npy_movie(suppress_open_window=True)
-        self.export_avi_movie(suppress_open_window=True)
-
-        self._export_avi_movie(
-            to_save=self.stack_watershed_segmented,
-            path=os.path.join(self.directories['save_directory'], f"watershed_active_region.avi"),
-        )
-
-        # todo to modify maja
-        self.sign_map = self._generate_sign_map(self.smoothed_phase_map, phase_map_smoothing_factor)
-
-        return dict(order=direction_order, length=direction_length, height=height, width=width)
 
     def generate_maps_gui(self, process_stack_callback: callable) -> None | dict:
         """
@@ -190,18 +115,8 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
         processed stack of images.
 
         """
-
         paths: list[str] = list(self._get_filepaths(self.directories.get('mixed'), return_filename=True))
         path_stimuli = self.files_wfield_stimuli_alignment(paths, self.flip_info.groupby('trial_start'))
-
-        stimulus_line: np.int32 = self.experiment_parameters.stimulus_line
-        blue_line: np.int32 = self.experiment_parameters.blue_line
-        violet_line: np.int32 = self.experiment_parameters.violet_line
-        camera_sampling_rate: np.float32 = self.experiment_parameters.camera_sampling_rate
-        analog_sampling_rate: np.float32 = self.experiment_parameters.analog_sampling_rate
-        kernel_smoothing_factor: np.float32 = self.experiment_parameters.kernel_smoothing_factor
-        sweep_rate: dict[np.float32] = self.experiment_parameters.sweep_rate
-        phase_map_smoothing_factor: np.int32 = self.experiment_parameters.phase_map_smoothing_factor
 
         total_files = len(path_stimuli)
         processed_files = 0
@@ -212,14 +127,10 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
                 break
 
             processed_files += 1
-            cleaned_data, stim_info = self._clean_data(
+            cleaned_data, stim_info = self._process_calcium_imaging_data(
                 path[2],
-                stimulus_line,
-                blue_line,
-                violet_line,
-                camera_sampling_rate,
-                analog_sampling_rate,
-                kernel_smoothing_factor,
+                self.acquisition_parameters,
+                self.analysis_parameters,
                 return_stimon_info=True
             )
 
@@ -230,21 +141,27 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
         stack: dict[str, list[tuple[npt.NDArray, pd.DataFrame]]] = self.group_by_direction(results)
 
+        # stack: dict[str, list[tuple[npt.NDArray, pd.DataFrame]]] = self.prepare_time_alignment(stack)
+
+        camera_sampling_rate: np.float32 = self.acquisition_parameters.camera_sampling_rate
+        sweep_rate: dict[np.float32] = self.acquisition_parameters.sweep_rate
+        phase_map_smoothing_factor: np.int32 = self.acquisition_parameters.phase_map_smoothing_factor
+
         stack_time_aligned: list = []
         stimon_info: list = []
         direction_order: list = []
-        for key, item in stack.items():
-            stack_loop, self.magnitude_map[key], self.phase_map[key], self.smoothed_phase_map[key], stimon_on_loop = (
+        for stim_dir, item in stack.items():
+            stack_loop, self.magnitude_map[stim_dir], self.phase_map[stim_dir], self.smoothed_phase_map[stim_dir], stimon_on_loop = (
                 self._process_by_direction(
                     item,
-                    sweep_rate=sweep_rate[key],
+                    sweep_rate=sweep_rate[stim_dir],
                     camera_sampling_rate=camera_sampling_rate,
                     phase_map_smoothing_factor=phase_map_smoothing_factor,
                     return_stimon_info=True
                 )
             )
 
-            direction_order.append(key)
+            direction_order.append(stim_dir)
             stimon_info.append(stimon_on_loop)
             stack_time_aligned.append(stack_loop)
             del stack_loop
@@ -277,7 +194,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
             sweep_rate: np.float32,
             camera_sampling_rate: np.float32,
             phase_map_smoothing_factor: np.int32 = 5,
-            return_stimon_info: bool = False
+            return_stimon_info: bool = False,
     ) -> tuple[npt.NDArray, npt.NDArray, npt.NDArray, npt.NDArray, npt.NDArray]:
         """
         Processes the given stack by direction to create retinotopic maps.
@@ -314,7 +231,9 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
         """
 
-        stack_time_aligned, _ = self._time_align_stack(list(map(lambda x: x[0], stack)))
+        stack_time_aligned, _ = self._time_align_stack(
+            list(map(lambda x: x[0], stack)),
+        )
 
         # find outliers and remove them
         # these outliers correspond to frames where
@@ -366,3 +285,44 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
         sign_map = np.sin(np.angle(grad1) - np.angle(grad2))
         sign_map = gaussian_filter(sign_map, phase_map_smoothing_factor)
         return sign_map
+
+    @staticmethod
+    def _time_align_stack_retinotopy(stack: list):
+        """
+        Aligns and processes a stack of trials for time synchronization.
+
+        This method aligns trials in the stack based on the minimum length across all trials, cuts them to this length,
+        and then computes the mean across the aligned trials. It also calculates the grand average across all trials.
+
+        Parameters
+        ----------
+        stack : list
+            A list of trial data represented as Numpy arrays. Each array in the list should be a 3D array
+            of shape (n_channels, n_samples, n_time_points).
+
+        Returns
+        -------
+        tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]
+            A tuple containing two Numpy arrays:
+            1. stack_time_aligned: A 3D Numpy array of shape (n_time_points, n_channels, n_samples) representing
+               the time-aligned and averaged stack.
+            2. grand_average_stack: A 2D Numpy array of shape (n_channels, n_samples) representing the grand average
+               across all trials.
+
+        Notes
+        -----
+        - The trials are aligned based on the minimum number of time points across all trials.
+        - The alignment is done by cutting the longer trials to match the length of the shortest trial.
+        - The method calculates the mean across the third dimension (time) after alignment and also computes the grand
+          average across all trials.
+        """
+        min_length: np.int32 = np.min([trial.shape[2] for trial in stack])  # same
+        stack_cut: list[npt.NDArray[np.float64]] = [trial[:, :, :min_length] for trial in stack]  # same
+
+        stack_time_aligned: npt.NDArray[np.float64] = np.stack(stack_cut, axis=3)  # same
+
+        stack_time_aligned: npt.NDArray[np.float64] = stack_time_aligned.mean(axis=3)  # same
+        stack_time_aligned = np.transpose(stack_time_aligned, (2, 0, 1))  # same
+        grand_average_stack: npt.NDArray[np.float64] = np.mean(np.concatenate(stack, axis=2), axis=2)
+
+        return stack_time_aligned, grand_average_stack

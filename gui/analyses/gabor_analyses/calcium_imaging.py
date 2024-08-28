@@ -1,14 +1,11 @@
 import os
 
-import cv2
 import wfield
 import numpy as np
-import concurrent.futures
 import numpy.typing as npt
-from sklearn.decomposition import PCA
 
 from .. import mixins
-from ..utils.experiment_parameters import ExperimentParameters
+from ..parameters import AcquisitionParameters, AnalysisParameters
 
 
 class CalciumImagingMeta(type):
@@ -21,7 +18,7 @@ class CalciumImagingMeta(type):
 
 class CalciumImaging(
     mixins.ImportMixin, mixins.ExportMixin,
-    mixins.WatershedMixin, mixins.HemodinamicCorrectionMixin,
+    mixins.WatershedMixin, mixins.HaemodynamicCorrectionMixin,
     mixins.ImageMixin, metaclass=CalciumImagingMeta
 ):
     """
@@ -85,7 +82,7 @@ class CalciumImaging(
     ... print(analyses.directories)
     {'experiment_directory': '/path/to/experiment'}
 
-    >>> print(analyses.experiment_parameters.frames_before_stimulus_onset)
+    >>> print(analyses.acquisition_parameters.frames_before_stimulus_onset)
     30
 
     In this example, a 'CalciumImaging' object is created with specified experiment parameters
@@ -97,21 +94,27 @@ class CalciumImaging(
     def __init__(
         self,
         experiment_directory: str | None = None,
-        stimulus_line: np.int32 = 1,
-        blue_line: np.int32 = 2,
-        violet_line: np.int32 = 3,
-        pre_stimulus_dur: np.int32 = 2,
-        post_stimulus_dur: np.int32 = 6,
-        camera_sampling_rate: np.float32 = 30,
-        analog_sampling_rate: np.float32 = 1000,
-        kernel_smoothing_factor: np.int32 = 5
+        stimulus_line: np.int32 = np.int32(1),
+        blue_line: np.int32 = np.int32(2),
+        violet_line: np.int32 = np.int32(3),
+        pre_stimulus_dur: np.int32 = np.int32(2),
+        post_stimulus_dur: np.int32 = np.int32(6),
+        camera_sampling_rate: np.int32 = np.int32(30),
+        analog_sampling_rate: np.int32 = np.int32(1000),
+        kernel_smoothing_factor: np.int32 = np.int32(5),
+        dark_frames_detection_threshold: np.float32 = np.float32(0.75),
+        do_gaussian_smoothing:  bool = True,
+        smoothing_sigma: np.float32 = np.float32(1.5),
+        smoothing_radius: np.int32 = np.int32(1),
+        smoothing_spatial: bool = True,
+        smoothing_temporal: bool = False
     ):
 
         self.grand_average_stack: npt.NDArray | None = None
         self.stack_time_aligned: npt.NDArray | None = None
         self.directories = self._directories_and_import(experiment_directory)
 
-        self.experiment_parameters = ExperimentParameters(
+        self.acquisition_parameters = AcquisitionParameters(
             pre_stimulus_dur=pre_stimulus_dur,
             post_stimulus_dur=post_stimulus_dur,
             camera_sampling_rate=camera_sampling_rate,
@@ -119,34 +122,31 @@ class CalciumImaging(
             stimulus_line=stimulus_line,
             blue_line=blue_line,
             violet_line=violet_line,
-            kernel_smoothing_factor=kernel_smoothing_factor
+        )
+
+        self.analysis_parameters = AnalysisParameters(
+            kernel_smoothing_factor=kernel_smoothing_factor,
+            dark_frames_detection_threshold=dark_frames_detection_threshold,
+            do_gaussian_smoothing=do_gaussian_smoothing,
+            smoothing_sigma=smoothing_sigma,
+            smoothing_spatial=smoothing_spatial,
+            smoothing_temporal=smoothing_temporal,
+            smoothing_radius=smoothing_radius
         )
 
     def process_stack(self):
         paths = list(self._get_filepaths(self.directories.get('mixed')))
         paths = paths[:-1]
 
-        stimulus_line = self.experiment_parameters.stimulus_line
-        blue_line = self.experiment_parameters.blue_line
-        violet_line = self.experiment_parameters.violet_line
-        camera_sampling_rate = self.experiment_parameters.camera_sampling_rate
-        analog_sampling_rate = self.experiment_parameters.analog_sampling_rate
-        kernel_smoothing_factor = self.experiment_parameters.kernel_smoothing_factor
-
         results = []
         stimon_info = []
-        total_files = len(paths)
 
         for i, path in enumerate(paths):
             print(path)
-            result, info_loop = self._clean_data(
+            result, info_loop = self._process_calcium_imaging_data(
                 path,
-                stimulus_line,
-                blue_line,
-                violet_line,
-                camera_sampling_rate,
-                analog_sampling_rate,
-                kernel_smoothing_factor,
+                self.acquisition_parameters,
+                self.analysis_parameters,
                 return_stimon_info=True
             )
             results.append(result)
@@ -158,13 +158,13 @@ class CalciumImaging(
         self.export_npy_movie(suppress_open_window=True)
         self.export_avi_movie(
             suppress_open_window=True,
-            camera_sampling_rate=camera_sampling_rate
+            camera_sampling_rate=self.acquisition_parameters.camera_sampling_rate
         )
 
         self._export_avi_movie(
             to_save=self.stack_watershed_segmented,
             path=os.path.join(self.directories['save_directory'], f"watershed_active_region.avi"),
-            camera_sampling_rate=camera_sampling_rate
+            camera_sampling_rate=self.acquisition_parameters.camera_sampling_rate
         )
 
         # handle stimon info
@@ -186,13 +186,6 @@ class CalciumImaging(
         paths = list(self._get_filepaths(self.directories.get('mixed')))
         paths = paths[:-1]
 
-        stimulus_line = self.experiment_parameters.stimulus_line
-        blue_line = self.experiment_parameters.blue_line
-        violet_line = self.experiment_parameters.violet_line
-        camera_sampling_rate = self.experiment_parameters.camera_sampling_rate
-        analog_sampling_rate = self.experiment_parameters.analog_sampling_rate
-        kernel_smoothing_factor = self.experiment_parameters.kernel_smoothing_factor
-
         results = []
         stimon_info = []
         total_files = len(paths)
@@ -201,14 +194,10 @@ class CalciumImaging(
             if not process_stack_callback(i, total_files):
                 break
 
-            result, info_loop = self._clean_data(
+            result, info_loop = self._process_calcium_imaging_data(
                 path,
-                stimulus_line,
-                blue_line,
-                violet_line,
-                camera_sampling_rate,
-                analog_sampling_rate,
-                kernel_smoothing_factor,
+                self.acquisition_parameters,
+                self.analysis_parameters,
                 return_stimon_info=True
             )
             results.append(result)
@@ -223,13 +212,13 @@ class CalciumImaging(
         self.export_npy_movie(suppress_open_window=True)
         self.export_avi_movie(
             suppress_open_window=True,
-            camera_sampling_rate=camera_sampling_rate
+            camera_sampling_rate=self.acquisition_parameters.camera_sampling_rate
         )
 
         self._export_avi_movie(
             to_save=self.stack_watershed_segmented,
             path=os.path.join(self.directories['save_directory'], f"watershed_active_region.avi"),
-            camera_sampling_rate=camera_sampling_rate
+            camera_sampling_rate=self.acquisition_parameters.camera_sampling_rate
         )
 
         # handle stimon info
@@ -247,56 +236,47 @@ class CalciumImaging(
 
         return self.stack_time_aligned
 
-    def _clean_data(
+    def _process_calcium_imaging_data(
             self,
             paths: tuple[str, str, str],
-            stimulus_line: np.int32,
-            blue_line: np.int32,
-            violet_line: np.int32,
-            camera_sampling_rate: np.float32,
-            analog_sampling_rate: np.float32,
-            kernel_smoothing_factor: np.float32,
-            return_stimon_info: bool = False
+            experiment_parameters: object,
+            analysis_parameters: object,
+            return_stimon_info: bool = False,
+
     ) -> npt.NDArray:
         """
-        Cleans and processes imaging data by aligning analog and image files,
-        performing hemodynamic correction, and normalizing the output.
+        Cleans, processes, and hemodynamically corrects calcium imaging data by aligning
+        analog and image files, applying baseline normalization, and performing further
+        image processing steps.
 
         Parameters
         ----------
         paths : tuple[str, str, str]
-            A tuple containing paths to time, image, and analog files respectively.
-        stimulus_line : int
-            The stimulus line number in the analog data.
-        blue_line : int
-            The blue line number in the analog data.
-        violet_line : int
-            The violet line number in the analog data.
-        camera_sampling_rate : float
-            The sampling rate of the camera.
-        analog_sampling_rate : float
-            The sampling rate of the analog data.
-        kernel_smoothing_factor : float
-            The factor used for kernel smoothing in hemodynamic correction.
+            A tuple containing paths to the time, image, and analog files respectively.
+        return_stimon_info : bool, optional
+            If True, returns information about stimulus onset frames along with the processed data.
+            Default is False.
 
         Returns
         -------
         npt.NDArray
             The processed and hemodynamically corrected image data as a NumPy array.
+            If `return_stimon_info` is True, also returns a NumPy array of stimulus onset frames.
 
         Notes
         -----
-        This function performs several steps: it first loads and aligns the analog
-        and image data, then applies hemodynamic correction. Finally, it normalizes
-        the image data based on prestimulus frames.
+        This method performs several processing steps on calcium imaging data:
+        1. Loads and aligns the analog and image data based on the provided file paths.
+        2. Applies baseline normalization to both the blue and violet channels.
+        3. Performs histogram normalization and PCA (Principal Component Analysis) to
+           reduce noise and enhance signal quality.
+        4. Applies temporal smoothing to the violet channel and uses it to correct the blue channel
+           for hemodynamic artifacts.
+        5. Normalizes the image data by subtracting the average signal from the prestimulus frames.
+        6. Optionally returns stimulus onset frames if `return_stimon_info` is set to True.
 
-        Examples
-        --------
-        >>> paths = ('time_file.txt', 'image_file.img', 'analog_file.analog')
-        >>> processed_data = _clean_data(paths, 1, 2, 3, 30.0, 1000.0, 0.5)
-        >>> type(processed_data)
-        <class 'numpy.ndarray'>
         """
+        # importing
         time_file: str
         image_file: str
         analog_file: str
@@ -306,73 +286,71 @@ class CalciumImaging(
         analog_info: dict[str, any]
         analog_data, analog_info = self._load_analog_files(
             analog_file=wfield.read_imager_analog(analog_file),
-            stimulus_line=stimulus_line,
-            blue_line=blue_line,
-            violet_line=violet_line,
-            analog_sampling_rate=analog_sampling_rate
+            stimulus_line=experiment_parameters.stimulus_line,
+            blue_line=experiment_parameters.blue_line,
+            violet_line=experiment_parameters.violet_line,
+            analog_sampling_rate=experiment_parameters.analog_sampling_rate
         )
 
         image_raw: npt.NDArray
         image_info: dict[str, any]
-        image_raw, image_info = self._load_image_file(image_file, camera_sampling_rate)
+        image_raw, image_info = self._load_image_file(
+            image_file,
+            experiment_parameters.camera_sampling_rate,
+            dark_frames_detection_threshold=analysis_parameters.dark_frames_detection_threshold
+        )
 
         metadata: dict[str, dict[str, any]] = self.analog_image_realignment(
             metadata=self._load_metadata(time_file),
             begin_last_frame_idx=analog_info.get('begin_last_frame_idx'),
             begin_stimulus_idx=analog_info.get('begin_stimulus_idx'),
             last_nonblack_frame=image_info.get('first_black_frame'),
-            analog_sampling_rate=analog_sampling_rate
+            analog_sampling_rate=experiment_parameters.analog_sampling_rate
         )
 
-        norm_violet: npt.NDArray[np.float64] = self.compute_baseline_norm(
-            image_raw,
+        # actual processing of the signal
+
+        image_processed = image_raw.copy()
+
+        if analysis_parameters.do_gaussian_smoothing:
+            image_processed = self.apply_gaussian_smoothing(image_processed, analysis_parameters.gaussian_smoothing)
+
+        clean_timestamps = metadata['analog_aligned']['frame_time'][:image_info['last_accepted_video_frame']]
+
+        norm_blue = self.process_single_colorline(
+            image_processed,
+            baseline_duration=metadata['analog_aligned']['prestim_frames'],
+            frame_time=metadata['analog_aligned']['frame_time'],
+            channel_indices=image_info['blue_mask'],
+            bad_frame_mask=image_info['bad_frames_mask'],
+            clean_timestamps=clean_timestamps
+        )
+
+        norm_violet = self.process_single_colorline(
+            image_processed,
             baseline_duration=metadata['analog_aligned']['prestim_frames'],
             channel_indices=image_info['violet_mask'],
-            keepdims=True
+            frame_time=metadata['analog_aligned']['frame_time'],
+            bad_frame_mask=image_info['bad_frames_mask'],
+            clean_timestamps=clean_timestamps
         )
 
-        norm_blue: npt.NDArray[np.float64] = self.compute_baseline_norm(
-            image_raw,
-            baseline_duration=metadata['analog_aligned']['prestim_frames'],
-            channel_indices=image_info['blue_mask'],
-            keepdims=True
-        )
-
-        norm_blue = self._compute_histogram_normalization(norm_blue)
-        norm_blue = self._compute_pca(norm_blue)
-        norm_blue = norm_blue.reshape(-1, norm_blue.shape[-1])
-
-        norm_violet = self._compute_histogram_normalization(norm_violet)
-        norm_violet = self._compute_pca(norm_violet)
-        norm_violet = norm_violet.reshape(-1, norm_violet.shape[-1])
-
-        smoothed_violet: npt.NDArray[np.float64] = self.compute_temporal_smoothing(
+        image_hemocorrected: npt.NDArray = self.haemodynamic_correction(
+            norm_blue,
             norm_violet,
-            kernel_smoothing_factor
-        )
-
-        image_hemocorrected: npt.NDArray = self._hemodinamic_correction(
-            norm_blue=norm_blue,
-            smoothed_violet=smoothed_violet,
+            analysis_parameters.kernel_smoothing_factor
         )
 
         image_hemocorrected = image_hemocorrected.reshape(
-            image_info['blue_shape'][0], image_info['blue_shape'][1], -1)
+            image_info['blue_shape'][0], image_info['blue_shape'][1], -1
+        )
 
         average: npt.NDArray = image_hemocorrected[:, :, :metadata['analog_aligned']['prestim_frames']].mean(2)
         image_output: npt.NDArray = image_hemocorrected - average[:, :, np.newaxis]
-        # image_output_shape = image_output.shape
-        # image_output = image_output.reshape(-1, norm_blue.shape[-1])
-        # image_output = self.compute_temporal_smoothing(
-        #     image_output,
-        #     1
-        # )
-        # image_output = image_output.reshape(image_output_shape)
 
         if return_stimon_info:
-            stimon_frames = metadata['analog_aligned']['stimon_frames']
+            stimon_frames = metadata['analog_aligned']['stimon_frames'][:image_info['last_accepted_video_frame']]
             stimon_frames = stimon_frames.astype(np.uint8)
-            stimon_frames = stimon_frames[image_info['blue_mask']]
 
             return image_output, stimon_frames
         else:
@@ -408,47 +386,13 @@ class CalciumImaging(
         - The method calculates the mean across the third dimension (time) after alignment and also computes the grand
           average across all trials.
         """
-        min_length: np.int32 = np.min([trial.shape[2] for trial in stack])
-        stack_cut: list[npt.NDArray[np.float64]] = [trial[:, :, :min_length] for trial in stack]
+        min_length: np.int32 = np.min([trial.shape[2] for trial in stack])  # same
+        stack_cut: list[npt.NDArray[np.float64]] = [trial[:, :, :min_length] for trial in stack]  # same
 
-        stack_time_aligned: npt.NDArray[np.float64] = np.stack(stack_cut, axis=3)
+        stack_time_aligned: npt.NDArray[np.float64] = np.stack(stack_cut, axis=3)  # same
 
-        stack_time_aligned: npt.NDArray[np.float64] = stack_time_aligned.mean(axis=3)
-        stack_time_aligned = np.transpose(stack_time_aligned, (2, 0, 1))
+        stack_time_aligned: npt.NDArray[np.float64] = stack_time_aligned.mean(axis=3)  # same
+        stack_time_aligned = np.transpose(stack_time_aligned, (2, 0, 1))  # same
         grand_average_stack: npt.NDArray[np.float64] = np.mean(np.concatenate(stack, axis=2), axis=2)
+
         return stack_time_aligned, grand_average_stack
-
-    @staticmethod
-    def _compute_histogram_normalization(data: npt.NDArray[np.float64]) -> npt.NDArray[np.uint8]:
-
-        equalized = []
-        for i in range(data.shape[2]):
-            normalized_data = cv2.normalize(data[:, :, i], None, alpha=0, beta=255, norm_type=cv2.NORM_MINMAX)
-
-            data_uint8 = normalized_data.astype(np.uint8)
-
-            equalized.append(cv2.equalizeHist(data_uint8))
-
-        equalized = np.stack(equalized, axis=2)
-
-        return equalized
-
-    @staticmethod
-    def _compute_pca(data, n_components=1):
-        reconstructed = []
-        for i in range(data.shape[2]):
-
-            to_pca = data[:, :, i].reshape(-1, 1)
-            pca = PCA(n_components=n_components)
-            trained_pca = pca.fit(to_pca)
-            reduced_frame = trained_pca.transform(to_pca)
-
-            reconstructed_frame = pca.inverse_transform(reduced_frame)
-
-            reconstructed_frame = reconstructed_frame.reshape(data.shape[0], data.shape[1])
-            reconstructed_frame = reconstructed_frame.astype(dtype=np.uint8)
-            reconstructed.append(reconstructed_frame)
-
-        reconstructed = np.stack(reconstructed, axis=2)
-
-        return reconstructed

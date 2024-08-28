@@ -59,7 +59,7 @@ KERNEL_SMOOTHING_FACTOR:
   decimals: 2
 
 COLORMAP_RANGE_MIN:
-  default: 20
+  default: 0
   dropdown: FALSE
   numeric: TRUE
   double: FALSE

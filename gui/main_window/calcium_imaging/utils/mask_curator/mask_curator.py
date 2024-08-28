@@ -1,3 +1,4 @@
+import os
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QMainWindow
 
@@ -16,20 +17,22 @@ class MaskCurator(QMainWindow):
             mask_curator_constants.WINDOW_SIZE[1]
         )
 
+        if retinotopy_or_gabor == 'gabor':
+            mask_save_name = os.path.join(save_directory, 'gabor_mask.png')
+            invert_color_mask = False
+        else:
+            mask_save_name = os.path.join(save_directory, 'retinotopy_mask.png')
+            invert_color_mask = True
+
         self.painter = MaskPainter(
             video_frame_colormap=video_frame_colormap,
-            save_directory=save_directory
+            mask_save_name=mask_save_name,
+            invert_color_mask=invert_color_mask
         )
 
-        if retinotopy_or_gabor == 'retinotopy':
-            breakpoint()
-        elif retinotopy_or_gabor == 'gabor':
-            top_toolbar = TopUtils(painter=self.painter)
-            self.addToolBar(Qt.ToolBarArea.TopToolBarArea, top_toolbar)
-
-            bottom_toolbar = BottomUtils(painter=self.painter)
-            self.addToolBar(Qt.ToolBarArea.BottomToolBarArea, bottom_toolbar)
-        else:
-            raise ValueError("retinotopy_or_gabor must be either 'retinotopy' or 'gabor'")
+        bottom_toolbar = BottomUtils(painter=self.painter)
+        self.addToolBar(Qt.ToolBarArea.BottomToolBarArea, bottom_toolbar)
+        top_toolbar = TopUtils(painter=self.painter)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, top_toolbar)
 
         self.setCentralWidget(self.painter)

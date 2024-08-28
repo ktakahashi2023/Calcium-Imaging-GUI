@@ -154,10 +154,12 @@ class ArcIntrepidImaging(QMainWindow):
         dialog = SelectFolderPrepareMask(self.prepare_mask_widget)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             gabor_mask_path, retinotopic_map_path = dialog.get_selected_files()
-            mask = self.prepare_mask_widget.prepare_mask(
+            self.prepare_mask_widget.prepare_mask(
                 gabor_mask_path=gabor_mask_path,
                 retinotopic_mask_path=retinotopic_map_path,
             )
+
+            self.setCentralWidget(self.prepare_mask_widget.window())
 
     def back_to_main(self):
         for toolbar in self.findChildren(QToolBar):

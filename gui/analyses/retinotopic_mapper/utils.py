@@ -1,6 +1,6 @@
-
-import numpy.typing as npt
+import numpy as np
 import pandas as pd
+import numpy.typing as npt
 
 
 from gui.analyses.errors.errors import FlawedRetinotopicDataAcquisitionError
@@ -61,6 +61,38 @@ class RetinotopicMapsUtils:
         return to_return
 
     @staticmethod
+    def prepare_time_alignment(
+            stack_in: list[tuple[int, str, npt.NDArray, pd.DataFrame]]
+    ) -> dict[str, list[tuple[npt.NDArray, pd.DataFrame]]]:
+
+        # directions = {
+        #     'horizontal': ['left2right', 'right2left'],
+        #     'vertical': ['top2bottom', 'bottom2top']
+        # }
+        #
+        # vertical = directions['vertical']
+        # horizontal = directions['horizontal']
+        #
+        # minimum: dict = {}
+        # for key, item in grouped_by_direction.items():
+        #     ci_arr: list[npt.NDArray] = list(map(lambda x: x[0], item))  # calcium imaging array
+        #     time_arr: list[npt.NDArray] = list(map(lambda x: x[2], item))  # time array
+        #
+        #     preframe_length_min: np.uint32 = np.min(list(map(lambda x: np.sum(np.invert(x)), time_arr)))
+        #     starts: list[np.uint32] = list(map(lambda x: np.sum(np.invert(x))-preframe_length_min, time_arr))
+        #
+        #     onset_aligned: list[npt.NDArray] = [trial[:, :, starts[i]:] for i, trial in enumerate(ci_arr)]
+        #
+        #     min_length: np.int32 = np.min([trial.shape[2] for trial in onset_aligned])
+        #
+        #     minimum[key] = min_length
+        #
+        #     min_hor = np.min([item for key, item in minimum.items() if key in horizontal])
+        #     min_ver = np.min([item for key, item in minimum.items() if key in vertical])
+
+        return None  #to_time_alignment
+
+    @staticmethod
     def group_by_direction(
             stack_in: list[tuple[int, str, npt.NDArray, pd.DataFrame]]
     ) -> dict[str, list[tuple[npt.NDArray, pd.DataFrame]]]:
@@ -93,9 +125,11 @@ class RetinotopicMapsUtils:
         - If `stack_in` is empty or contains no matching direction, the function returns an empty dictionary.
 
         """
-        keys = set([x[1] for x in stack_in])
 
-        grouped_by_direction = {}
+        keys: set[str] = set([x[1] for x in stack_in])
+
+        grouped_by_direction: dict = {}
         for key in keys:
             grouped_by_direction[key] = [(x[2], x[3], x[4]) for x in stack_in if x[1] == key]
+
         return grouped_by_direction

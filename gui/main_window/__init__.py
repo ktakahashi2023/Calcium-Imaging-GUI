@@ -1,5 +1,6 @@
 from .calcium_imaging.gabor_mapping import GaborMapping
-from gui.main_window.calcium_imaging.utils.select_folder_analyses import SelectFolderDialog
+from gui.main_window.calcium_imaging.prepare_mask import PrepareMask
+from gui.main_window.calcium_imaging.utils.select_folder_analyses import SelectFolderDialog, SelectFolderPrepareMask
 from .calcium_imaging.analyzed_gabor import AnalyzedGaborWidget
 from .calcium_imaging.utils.video_data_manager.to_video_manager import VisualizationFileError
 from .welcoming_central_widget import WelcomingCentralWidget
