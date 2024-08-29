@@ -350,14 +350,13 @@ class CalciumImaging(
 
         if return_stimon_info:
             stimon_frames = metadata['analog_aligned']['stimon_frames'][:image_info['last_accepted_video_frame']]
-            stimon_frames = stimon_frames.astype(np.uint8)
 
             return image_output, stimon_frames
         else:
             return image_output
 
     @staticmethod
-    def _time_align_stack(stack: list):
+    def _time_align_stack(stack: list, min_dur_trimming: np.int32 | None = None):
         """
         Aligns and processes a stack of trials for time synchronization.
 
@@ -386,13 +385,18 @@ class CalciumImaging(
         - The method calculates the mean across the third dimension (time) after alignment and also computes the grand
           average across all trials.
         """
-        min_length: np.int32 = np.min([trial.shape[2] for trial in stack])  # same
-        stack_cut: list[npt.NDArray[np.float64]] = [trial[:, :, :min_length] for trial in stack]  # same
 
-        stack_time_aligned: npt.NDArray[np.float64] = np.stack(stack_cut, axis=3)  # same
+        if min_dur_trimming is None:
+            min_length: np.int32 = np.min([trial.shape[2] for trial in stack])
+        else:
+            min_length: np.int32 = min_dur_trimming
 
-        stack_time_aligned: npt.NDArray[np.float64] = stack_time_aligned.mean(axis=3)  # same
-        stack_time_aligned = np.transpose(stack_time_aligned, (2, 0, 1))  # same
+        stack_cut: list[npt.NDArray[np.float64]] = [trial[:, :, :min_length] for trial in stack]
+
+        stack_time_aligned: npt.NDArray[np.float64] = np.stack(stack_cut, axis=3)
+
+        stack_time_aligned: npt.NDArray[np.float64] = stack_time_aligned.mean(axis=3)
+        stack_time_aligned = np.transpose(stack_time_aligned, (2, 0, 1))
         grand_average_stack: npt.NDArray[np.float64] = np.mean(np.concatenate(stack, axis=2), axis=2)
 
         return stack_time_aligned, grand_average_stack

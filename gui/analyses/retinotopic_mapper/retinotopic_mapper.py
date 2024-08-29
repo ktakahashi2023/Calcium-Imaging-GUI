@@ -32,17 +32,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
             kernel_smoothing_factor: np.int32 = 5,
             phase_map_smoothing_factor: np.int32 = 5,
             dark_frames_detection_threshold: np.float32 = .75,
-            do_motion_correction: bool = True,
             do_gaussian_smoothing: bool = True,
-            motcor_downsample_ratio: np.float32 = np.float32(0.8),
-            motcor_max_shifts: tuple[np.int32, np.int32] = (np.int32(20), np.int32(20)),
-            motcor_strides: tuple[np.int32, np.int32] = (np.int32(5), np.int32(5)),
-            motcor_overlaps: tuple[np.int32, np.int32] = (np.int32(2), np.int32(2)),
-            motcor_pw_rigid: bool = False,
-            motcor_max_deviation_rigid: np.int32 = np.int32(20),
-            motcor_shifts_opencv: bool = True,
-            motcor_border_nan: str = 'copy',
-            motcor_elastic: bool = False,
             smoothing_sigma: np.float32 = np.float32(1.5),
             smoothing_radius: np.int32 = np.int32(1),
             smoothing_spatial: bool = True,
@@ -141,7 +131,11 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
         stack: dict[str, list[tuple[npt.NDArray, pd.DataFrame]]] = self.group_by_direction(results)
 
-        # stack: dict[str, list[tuple[npt.NDArray, pd.DataFrame]]] = self.prepare_time_alignment(stack)
+        min_hor_dur: np.int32  # minimal horizontal duration
+        min_ver_dur: np.int32  # minimal vertical duration
+        # used for trimming the signals in the following for loop which calls self._process_by_direction
+
+        min_hor_dur, min_ver_dur = self.prepare_time_alignment(stack)
 
         camera_sampling_rate: np.float32 = self.acquisition_parameters.camera_sampling_rate
         sweep_rate: dict[np.float32] = self.acquisition_parameters.sweep_rate
@@ -151,12 +145,19 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
         stimon_info: list = []
         direction_order: list = []
         for stim_dir, item in stack.items():
-            stack_loop, self.magnitude_map[stim_dir], self.phase_map[stim_dir], self.smoothed_phase_map[stim_dir], stimon_on_loop = (
+            if (stim_dir == 'left2right') or (stim_dir == 'right2left'):
+                min_dur_trimming: np.int32 = min_hor_dur
+            else:  # 'top_to_bottom' or 'bottom2top'
+                min_dur_trimming: np.int32 = min_ver_dur
+
+            (stack_loop, self.magnitude_map[stim_dir], self.phase_map[stim_dir],
+             self.smoothed_phase_map[stim_dir], stimon_on_loop) = (
                 self._process_by_direction(
                     item,
                     sweep_rate=sweep_rate[stim_dir],
                     camera_sampling_rate=camera_sampling_rate,
                     phase_map_smoothing_factor=phase_map_smoothing_factor,
+                    min_dur_trimming=min_dur_trimming,
                     return_stimon_info=True
                 )
             )
@@ -193,6 +194,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
             stack: list[tuple[npt.NDArray, pd.DataFrame]],
             sweep_rate: np.float32,
             camera_sampling_rate: np.float32,
+            min_dur_trimming: np.int32,
             phase_map_smoothing_factor: np.int32 = 5,
             return_stimon_info: bool = False,
     ) -> tuple[npt.NDArray, npt.NDArray, npt.NDArray, npt.NDArray, npt.NDArray]:
@@ -233,6 +235,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
         stack_time_aligned, _ = self._time_align_stack(
             list(map(lambda x: x[0], stack)),
+            min_dur_trimming=min_dur_trimming
         )
 
         # find outliers and remove them
