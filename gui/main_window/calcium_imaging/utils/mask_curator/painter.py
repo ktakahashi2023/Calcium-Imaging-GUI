@@ -183,14 +183,14 @@ class MaskPainter(QWidget):
 
                 if polygon.containsPoint(point, Qt.FillRule.WindingFill):
                     if self.invert_color_mask:
-                        self.background.setPixelColor(x, y, Qt.GlobalColor.red)
+                        self.background.setPixelColor(x, y, self.mask_color)
                     else:
                         self.background.setPixelColor(x, y, Qt.GlobalColor.black)
                 else:
                     if self.invert_color_mask:
                         self.background.setPixelColor(x, y, Qt.GlobalColor.black)
                     else:
-                        self.background.setPixelColor(x, y, Qt.GlobalColor.red)
+                        self.background.setPixelColor(x, y, self.mask_color)
 
         self.update()
 
