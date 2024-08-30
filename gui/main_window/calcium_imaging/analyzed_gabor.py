@@ -1,6 +1,8 @@
+import os
+
 import numpy as np
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QMouseEvent
+from PyQt6.QtGui import QMouseEvent, QImage
 from PyQt6.QtWidgets import (
     QWidget,
     QGridLayout,
@@ -9,12 +11,16 @@ from PyQt6.QtWidgets import (
     QDockWidget,
     QMenu,
     QSlider,
-    QLabel, QDialog, QSpinBox, QMessageBox
+    QLabel,
+    QDialog,
+    QSpinBox,
+    QMessageBox
 )
 
 from .utils.top_dock_widget import TopDockWidget
 from .utils.video_data_manager.players import ColorMapPlayer
 from .utils.mask_curator import MaskCurator
+from .utils.intensity_analyzer import IntensityAnalyzer
 from .utils.video_data_manager import VideoDataManager
 
 from gui.analyses import CalciumImaging
@@ -63,10 +69,11 @@ class AnalyzedGaborWidget(QWidget):
     video: VideoDataManager
     window: QWidget
     playback_controls: QDockWidget
-    click_window: MaskCurator
+    mask_curator_window: MaskCurator
 
     def __init__(self):
         super().__init__()
+        self.setObjectName('Mask Curator')
         self.video_manager = ToVideoManager()
 
     def init_visualization(self, stack_time_aligned: any):  # nb: kept different from constructor
@@ -102,6 +109,7 @@ class AnalyzedGaborWidget(QWidget):
         self.top_dock_widget.on_color_map_change.connect(self.change_color_map)
 
         self.playback_controls.select_frame_button.clicked.connect(self.open_mask_curator)
+        self.playback_controls.intensity_analysis_button.clicked.connect(self.open_intensity_analyzer)
 
         self.video.timer.timeout.connect(self.update_timer_widgets)
         self.video.timer.start(1)
@@ -115,6 +123,7 @@ class AnalyzedGaborWidget(QWidget):
         )
 
     def create_window(self, video_to_splitter=None) -> QWidget:
+
         if video_to_splitter is None:
             video_to_splitter = self.video.stack.video_widget
         else:
@@ -141,26 +150,16 @@ class AnalyzedGaborWidget(QWidget):
         return window
 
     def open_mask_curator(self):
-        video_frame, current_frame = self.video.capture_current_frame()
-        if hasattr(self, 'color_map_player'):
-            pass
-        else:
-            defaults = DefaultsDialog(parent=self, gabor_or_retinotopy='gabor')
-            default_colormap: dict = {
-                'color_map': 'COLORMAP_PARULA',
-                'min_threshold': defaults.defaults.defaults['COLORMAP_RANGE_MIN'],
-                'max_threshold': defaults.defaults.defaults['COLORMAP_RANGE_MAX']
-            }
-            self._change_color_map(default_colormap)
-        video_frame_colormap = self.color_map_player.capture_current_frame(current_frame)
+
+        video_frame_colormap = self._prepare_frame_colormap()
 
         try:
-            self.click_window = MaskCurator(
+            self.mask_curator_window = MaskCurator(
                 video_frame_colormap=video_frame_colormap,
                 retinotopy_or_gabor='gabor',
                 save_directory=self.save_directory
             )
-            self.click_window.show()
+            self.mask_curator_window.show()
         except IndexError:  # tuple index out of range, generally risen when the chosen frame has no activation
             # regions that were detected automatically
             QMessageBox.critical(
@@ -168,6 +167,22 @@ class AnalyzedGaborWidget(QWidget):
                         "Error",
                         "The chosen frame has not any activations detected. Please choose another one."
                     )
+
+    def open_intensity_analyzer(self):
+        video_frame: QImage
+        video_frame_colormap: QImage
+        video_frame, video_frame_colormap = self._prepare_frame_colormap(
+            return_both=True,
+            capture_watershed=False
+        )
+
+        self.intensity_analyzer_window: object = IntensityAnalyzer(
+            stack_time_aligned=np.load(os.path.join(self.save_directory, 'stack_time_aligned.npy')),
+            video_frame=video_frame,
+            video_frame_colormap=video_frame_colormap
+        )
+
+        self.intensity_analyzer_window.show()
 
     def update_timer_widgets(self):
         time: dict[str, np.float32] = self.video.calculate_current_time()
@@ -197,6 +212,34 @@ class AnalyzedGaborWidget(QWidget):
         self.playback_controls.slider.sliderMoved.connect(self.color_map_player.set_video_position)
         self.color_map_player.positionChanged.connect(self.playback_controls.slider.setValue)
         self.playback_controls.play_button.clicked.connect(self.color_map_player.toggle_playback)
+
+    def _prepare_frame_colormap(
+            self,
+            return_both: bool = False,
+            capture_watershed: bool = True
+    ):
+
+        """
+        Used in the class to capture the current frame and get compute the colormap.
+        Used for accessing to mask curation and intensity analysis.
+        """
+
+        video_frame, current_frame = self.video.capture_current_frame(capture_watershed=capture_watershed)
+        if hasattr(self, 'color_map_player'):
+            pass
+        else:
+            defaults = DefaultsDialog(parent=self, gabor_or_retinotopy='gabor')
+            default_colormap: dict = {
+                'color_map': 'COLORMAP_PARULA',
+                'min_threshold': defaults.defaults.defaults['COLORMAP_RANGE_MIN'],
+                'max_threshold': defaults.defaults.defaults['COLORMAP_RANGE_MAX']
+            }
+            self._change_color_map(default_colormap)
+        video_frame_colormap = self.color_map_player.capture_current_frame(current_frame)
+        if return_both:
+            return video_frame, video_frame_colormap
+        else:
+            return video_frame_colormap
 
 
 class MenuButton(QPushButton):
@@ -243,7 +286,14 @@ class PlaybackControlsWidget(QDockWidget):
         )
         self.select_frame_button.setText("Select Frame")
 
-        self.select_speed_button = MenuButton(self, menu=speed_menu_button)
+        self.intensity_analysis_button = QPushButton()
+        self.intensity_analysis_button.setIcon(
+            get_icon_from_resources('gui.icons', 'intensity_icon.jpg')
+        )
+        self.intensity_analysis_button.setText("Intensity Analysis")
+
+        # self.select_speed_button = MenuButton(self, menu=speed_menu_button)
+        # not working and generally unused, removed
 
         self.timer_label = QLabel("00:00:000")
 
@@ -272,7 +322,7 @@ class PlaybackControlsWidget(QDockWidget):
 
         layout.addWidget(self.play_button, 1, 0)
         layout.addWidget(self.select_frame_button, 1, 1)
-        layout.addWidget(self.select_speed_button, 1, 2)
+        layout.addWidget(self.intensity_analysis_button, 1, 2)
         layout.addWidget(self.timer_label, 1, 3)
         layout.addWidget(self.slider, 1, 4)
 

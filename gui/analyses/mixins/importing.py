@@ -441,7 +441,7 @@ class ImportMixin:
             blue_line: np.int32,
             violet_line: np.int32,
             analog_sampling_rate: np.float32
-    ) -> tuple[npt.NDArray, dict]:
+    ) -> tuple[npt.NDArray, dict, bool]:
         """
         Load analog data from a file and perform data preprocessing.
 
@@ -499,6 +499,7 @@ class ImportMixin:
         dictionary.
 
         """
+
         analog_data, analog_info = analog_file  # same in both routines
 
         analog_data[0, :] = False  # same in both routines
@@ -520,15 +521,18 @@ class ImportMixin:
 
         analog_info['begin_stimulus_idx'] = np.int32(np.argmax(analog_data[stimulus_line, :] == 1))
 
-        analog_info['begin_last_frame_idx'] = np.int32(np.argwhere(last_frame_changes == 1)[-1, 1])
+        blue_prop = np.round(np.sum(analog_data[blue_line, :])/analog_data[blue_line, :].size * 100)
+        violet_prop = np.round(np.sum(analog_data[violet_line, :])/analog_data[violet_line, :].size * 100)
 
-        # if experimental_info['blue_only']:  #TODO find a solution for this scenario
-        #     analog_info['begin_last_frame_idx'] = \
-        #     np.int32(np.argwhere(np.abs(last_frame_changes[0, :]) == 1)[-1]).flatten()[0]
-        # else:
-        #     analog_info['begin_last_frame_idx'] = np.int32(np.argwhere(last_frame_changes == 1)[-1, 1]).flatten()
+        if np.int32(blue_prop-2) < violet_prop < np.int32(blue_prop+2):
+            blue_only = False
+            analog_info['begin_last_frame_idx'] = np.int32(np.argwhere(last_frame_changes == 1)[-1, 1]).flatten()
+        else:
+            blue_only = True
+            analog_info['begin_last_frame_idx'] = \
+                np.int32(np.argwhere(np.abs(last_frame_changes[0, :]) == 1)[-1]).flatten()[0]
 
-        return analog_data, analog_info
+        return analog_data, analog_info, blue_only
 
     @staticmethod
     def analog_image_realignment(

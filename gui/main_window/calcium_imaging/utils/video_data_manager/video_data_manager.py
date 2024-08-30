@@ -71,16 +71,25 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
 
         self.video_sink = QVideoSink()
 
-    def capture_current_frame(self) -> QImage:
+    def capture_current_frame(self, capture_watershed: bool = True) -> QImage:
         self.pause()
         current_frame = self.calculate_current_frame()
 
-        image = self.process_current_frame(
-            self.watershed.filename,
-            current_frame,
-            self.stack.width,
-            self.stack.height
-        )
+        if capture_watershed:
+            image = self.process_current_frame(
+                self.watershed.filename,
+                current_frame,
+                self.stack.width,
+                self.stack.height
+            )
+
+        else:
+            image = self.process_current_frame(
+                self.stack.filename,
+                current_frame,
+                self.stack.width,
+                self.stack.height
+            )
 
         return image, current_frame
 

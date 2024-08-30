@@ -213,3 +213,17 @@ class AnalyzedRetinotopyWidget(QWidget):
         self.playback_controls.timer_label.setText(
             f"{time['minutes']:02d}:{time['seconds']:02d}:{time['milliseconds']:03d}"
         )
+
+
+# retino_img = QImage(os.path.join(retinotopic_mask_path, 'save_directory', 'retinotopic_map.jpg'))
+#
+# if retino_img.format() != QImage.Format.Format_RGB32:
+#     retino_img = retino_img.convertToFormat(QImage.Format.Format_RGB32)
+#
+# self.mask = MaskCurator(
+#     video_frame_colormap=retino_img,
+#     retinotopy_or_gabor='retinotopy',
+#     save_directory=os.path.join(retinotopic_mask_path, 'save_directory')
+# )
+#
+# self.mask.show()

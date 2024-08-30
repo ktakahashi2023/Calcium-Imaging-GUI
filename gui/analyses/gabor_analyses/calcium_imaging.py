@@ -207,6 +207,7 @@ class CalciumImaging(
             if not process_stack_callback(i + 1, total_files):
                 break
 
+        # TODO fix min_length!
         self.stack_time_aligned, self.grand_average_stack = self._time_align_stack(results)
 
         self.export_npy_movie(suppress_open_window=True)
@@ -284,7 +285,8 @@ class CalciumImaging(
 
         analog_data: npt.NDArray
         analog_info: dict[str, any]
-        analog_data, analog_info = self._load_analog_files(
+        blue_only: bool
+        analog_data, analog_info, blue_only = self._load_analog_files(
             analog_file=wfield.read_imager_analog(analog_file),
             stimulus_line=experiment_parameters.stimulus_line,
             blue_line=experiment_parameters.blue_line,
@@ -326,27 +328,32 @@ class CalciumImaging(
             clean_timestamps=clean_timestamps
         )
 
-        norm_violet = self.process_single_colorline(
-            image_processed,
-            baseline_duration=metadata['analog_aligned']['prestim_frames'],
-            channel_indices=image_info['violet_mask'],
-            frame_time=metadata['analog_aligned']['frame_time'],
-            bad_frame_mask=image_info['bad_frames_mask'],
-            clean_timestamps=clean_timestamps
-        )
+        if blue_only:
+            image_output: npt.NDArray = norm_blue.reshape(
+                image_info['blue_shape'][0], image_info['blue_shape'][1], -1
+            )
+        else:
+            norm_violet = self.process_single_colorline(
+                image_processed,
+                baseline_duration=metadata['analog_aligned']['prestim_frames'],
+                channel_indices=image_info['violet_mask'],
+                frame_time=metadata['analog_aligned']['frame_time'],
+                bad_frame_mask=image_info['bad_frames_mask'],
+                clean_timestamps=clean_timestamps
+            )
 
-        image_hemocorrected: npt.NDArray = self.haemodynamic_correction(
-            norm_blue,
-            norm_violet,
-            analysis_parameters.kernel_smoothing_factor
-        )
+            image_hemocorrected: npt.NDArray = self.haemodynamic_correction(
+                norm_blue,
+                norm_violet,
+                analysis_parameters.kernel_smoothing_factor
+            )
 
-        image_hemocorrected = image_hemocorrected.reshape(
-            image_info['blue_shape'][0], image_info['blue_shape'][1], -1
-        )
+            image_hemocorrected = image_hemocorrected.reshape(
+                image_info['blue_shape'][0], image_info['blue_shape'][1], -1
+            )
 
-        average: npt.NDArray = image_hemocorrected[:, :, :metadata['analog_aligned']['prestim_frames']].mean(2)
-        image_output: npt.NDArray = image_hemocorrected - average[:, :, np.newaxis]
+            average: npt.NDArray = image_hemocorrected[:, :, :metadata['analog_aligned']['prestim_frames']].mean(2)
+            image_output: npt.NDArray = image_hemocorrected - average[:, :, np.newaxis]
 
         if return_stimon_info:
             stimon_frames = metadata['analog_aligned']['stimon_frames'][:image_info['last_accepted_video_frame']]
@@ -399,4 +406,4 @@ class CalciumImaging(
         stack_time_aligned = np.transpose(stack_time_aligned, (2, 0, 1))
         grand_average_stack: npt.NDArray[np.float64] = np.mean(np.concatenate(stack, axis=2), axis=2)
 
-        return stack_time_aligned, grand_average_stack
+        return stack_time_aligned, grand_average_stack, min_length
