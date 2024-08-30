@@ -135,22 +135,18 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
         min_ver_dur: np.int32  # minimal vertical duration
         # used for trimming the signals in the following for loop which calls self._process_by_direction
 
-        min_hor_dur, min_ver_dur = self.prepare_time_alignment(stack)
+        min_hor_dur, min_ver_dur, stack_time_aligned_all = self.prepare_time_alignment(stack)
 
         camera_sampling_rate: np.float32 = self.acquisition_parameters.camera_sampling_rate
         sweep_rate: dict[np.float32] = self.acquisition_parameters.sweep_rate
         phase_map_smoothing_factor: np.int32 = self.acquisition_parameters.phase_map_smoothing_factor
 
-        stack_time_aligned: list = []
+        stack_time_aligned=stack_time_aligned_all
         stimon_info: list = []
         direction_order: list = []
-        for stim_dir, item in stack.items():
-            if (stim_dir == 'left2right') or (stim_dir == 'right2left'):
-                min_dur_trimming: np.int32 = min_hor_dur
-            else:  # 'top_to_bottom' or 'bottom2top'
-                min_dur_trimming: np.int32 = min_ver_dur
+        for stim_dir, item in stack_time_aligned_all.items():
 
-            (stack_loop, self.magnitude_map[stim_dir], self.phase_map[stim_dir],
+            (self.magnitude_map[stim_dir], self.phase_map[stim_dir],
              self.smoothed_phase_map[stim_dir], stimon_on_loop) = (
                 self._process_by_direction(
                     item,
@@ -164,7 +160,6 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
             direction_order.append(stim_dir)
             stimon_info.append(stimon_on_loop)
-            stack_time_aligned.append(stack_loop)
             del stack_loop
 
         direction_length = list(map(lambda x: x.shape[0], stack_time_aligned))
@@ -233,10 +228,11 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
         """
 
-        stack_time_aligned, _ = self._time_align_stack(
-            list(map(lambda x: x[0], stack)),
-            min_dur_trimming=min_dur_trimming
-        )
+        # stack_time_aligned, _ = self._time_align_stack(
+        #     list(map(lambda x: x[0], stack)),
+        #     min_dur_trimming=min_dur_trimming
+        # )
+        stack_time_aligned=stack
 
         # find outliers and remove them
         # these outliers correspond to frames where
@@ -267,9 +263,9 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
             stimon_info = np.ceil(np.mean(stimon_info, axis=0)).astype(np.uint8)
             stimon_info = stimon_info[~outliers]
 
-            return stack_time_aligned, magnitude_map, phase_map, smoothed_phase_map, stimon_info
+            return  magnitude_map, phase_map, smoothed_phase_map, stimon_info
         else:
-            return stack_time_aligned, magnitude_map, phase_map, smoothed_phase_map
+            return  magnitude_map, phase_map, smoothed_phase_map
 
     @staticmethod
     def _generate_sign_map(
