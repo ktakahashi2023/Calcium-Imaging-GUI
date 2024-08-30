@@ -299,6 +299,8 @@ class ImportMixin:
             )
         return metadata
 
+
+
     @staticmethod
     def _load_image_file(
             image_file: str,
@@ -386,36 +388,64 @@ class ImportMixin:
         frame_mask: npt.NDArray[np.bool_] = np.ones(data_size, dtype=np.bool_)
         frame_mask[dark_idx_end_rec]: npt.NDArray = False
         frame_mask[dark_idx_all_rec[dark_idx_all_rec < dark_idx_threshold]]: npt.NDArray = False
-
         last_accepted_video_frame = dark_idx_end_rec[0] - 1
+        #TEMPORARY HARD CODE FOR DATA 20-Aug-2024_2
+        blue_only=True
 
-        initial_blue_mask: npt.NDArray = (data_to_stimulus > 0.2)
-        initial_violet_mask: npt.NDArray = np.logical_and(data_to_stimulus > data_min * 0.75, data_to_stimulus < 0)
+        def cut_end(last_accepted_video_frame, data_to_stimulus):
+            """
+            This is an utility function to use whith bklue recording only that cycle trhoufh dark frames at the end of the movie until it reaches  the required instensity therehold
+            This is because with blue frames the end frame detection is not as clear
+            And cutting at the end of the recording is not problemnatic, as wi wil cut even more later
+            """
+            last_frame_diff = np.abs(np.abs(data_to_stimulus[last_accepted_video_frame]) - np.abs(
+                data_to_stimulus[last_accepted_video_frame - 1]))
+            if last_frame_diff > 0.02:
+                last_accepted_video_frame = last_accepted_video_frame - 1
+                last_accepted_video_frame = cut_end(last_accepted_video_frame, data_to_stimulus)
+                return last_accepted_video_frame
+            else:
+                return last_accepted_video_frame
 
-        blue_mask: npt.NDArray = initial_blue_mask.copy()
-        violet_mask: npt.NDArray = initial_violet_mask.copy()
+        if blue_only:
+            last_accepted_video_frame = cut_end(last_accepted_video_frame, data_to_stimulus)
+            frame_mask[last_accepted_video_frame:] = False
+            blue_mask = frame_mask
+            violet_mask = np.full(blue_mask.shape, False)
+            bad_frames_mask = blue_mask
+            blue_indices = np.nonzero(blue_mask)[0]
+            violet_indices = np.nonzero(violet_mask)[0]
+            last_frame_color = 'blue'
+            first_frame_color = 'blue'
 
-        rolled_blue_mask: npt.NDArray = np.roll(initial_blue_mask, 1)
-        rolled_violet_mask: npt.NDArray = np.roll(initial_violet_mask, 1)
-        same_color_consecutive: npt.NDArray = (
-                (rolled_blue_mask & initial_blue_mask) |
-                (rolled_violet_mask & initial_violet_mask)
-        )
+        else:
+            initial_blue_mask: npt.NDArray = (data_to_stimulus > 0.2)
+            initial_violet_mask: npt.NDArray = np.logical_and(data_to_stimulus > data_min * 0.75, data_to_stimulus < 0)
 
-        same_color_consecutive[0] = False
-        frame_mask &= ~same_color_consecutive
+            blue_mask: npt.NDArray = initial_blue_mask.copy()
+            violet_mask: npt.NDArray = initial_violet_mask.copy()
 
-        bad_frames_mask = np.roll(frame_mask, -1)
-        bad_frames_mask[-1] = False
+            rolled_blue_mask: npt.NDArray = np.roll(initial_blue_mask, 1)
+            rolled_violet_mask: npt.NDArray = np.roll(initial_violet_mask, 1)
+            same_color_consecutive: npt.NDArray = (
+                    (rolled_blue_mask & initial_blue_mask) |
+                    (rolled_violet_mask & initial_violet_mask)
+            )
 
-        blue_mask &= frame_mask
-        violet_mask &= frame_mask
+            same_color_consecutive[0] = False
+            frame_mask &= ~same_color_consecutive
 
-        blue_indices = np.nonzero(blue_mask)[0]
-        violet_indices = np.nonzero(violet_mask)[0]
+            bad_frames_mask = np.roll(frame_mask, -1)
+            bad_frames_mask[-1] = False
 
-        last_frame_color = 'blue' if np.argmin(np.array([blue_indices[0], violet_indices[0]])) == 0 else 'violet'
-        first_frame_color = 'blue' if np.argmax(np.array([blue_indices[-1], violet_indices[-1]])) == 0 else 'violet'
+            blue_mask &= frame_mask
+            violet_mask &= frame_mask
+
+            blue_indices = np.nonzero(blue_mask)[0]
+            violet_indices = np.nonzero(violet_mask)[0]
+
+            last_frame_color = 'blue' if np.argmin(np.array([blue_indices[0], violet_indices[0]])) == 0 else 'violet'
+            first_frame_color = 'blue' if np.argmax(np.array([blue_indices[-1], violet_indices[-1]])) == 0 else 'violet'
 
         image_info: dict[any] = {
             'first_black_frame': dark_idx_end_rec[0],
@@ -517,9 +547,17 @@ class ImportMixin:
 
         analog_data: npt.NDArray[np.int32] = analog_data[:-1, :]
 
-        last_frame_changes = np.diff(analog_data[[blue_line, violet_line], :], axis=1)
+        last_frame_changes = np.diff(analog_data[[blue_line, violet_line], :].astype(np.int8), axis=1)
 
-        analog_info['begin_stimulus_idx'] = np.int32(np.argmax(analog_data[stimulus_line, :] == 1))
+        # analog_info['begin_stimulus_idx'] = np.int32(np.argmax(analog_data[stimulus_line, :] == 1))
+
+        # HERE MISSING THIS TEMPPRARY ADDED A N IF CONDITION. THE GABOR VSTIMULUS LINE SHOUDL BE LONGER
+
+        if np.sum(analog_data[stimulus_line, :])>200:
+            analog_info['begin_stimulus_idx'] =np.int32(np.argwhere(analog_data[stimulus_line, :] == 1)[0])[0]
+
+        else:
+            analog_info['begin_stimulus_idx'] =np.int32(np.argwhere(analog_data[stimulus_line, :] == 1)[-1])[0]
 
         blue_prop = np.round(np.sum(analog_data[blue_line, :])/analog_data[blue_line, :].size * 100)
         violet_prop = np.round(np.sum(analog_data[violet_line, :])/analog_data[violet_line, :].size * 100)
@@ -588,7 +626,8 @@ class ImportMixin:
         begin_stimulus_time: np.float32 = begin_stimulus_idx * time_conversion_factor
 
         metadata_ft: npt.NDArray[np.float32] = metadata['frame_time']
-        frame_time: npt.NDArray[np.float32] = begin_last_frame_time - metadata_ft[last_nonblack_frame] + metadata_ft
+        # frame_time: npt.NDArray[np.float32] = begin_last_frame_time - metadata_ft[last_nonblack_frame] + metadata_ft
+        frame_time: npt.NDArray[np.float32] = begin_last_frame_time+1 - metadata_ft[last_nonblack_frame] + metadata_ft
 
         # finding first stimulus on frame.
         # previously was: first_stimon: np.int32 = np.argmin(np.abs(frame_time - begin_stimulus_time))

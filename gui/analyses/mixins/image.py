@@ -34,8 +34,8 @@ class ImageMixin:
             keepdims=True
         )
 
-        norm = self._compute_histogram_normalization(norm)
-        norm = self._compute_pca(norm)
+        # norm = self._compute_histogram_normalization(norm)
+        # norm = self._compute_pca(norm)
         norm = norm.reshape(-1, norm.shape[-1])
 
         return norm

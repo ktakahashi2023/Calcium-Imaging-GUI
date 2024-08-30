@@ -72,7 +72,7 @@ class RetinotopicMapsUtils:
 
         vertical = directions['vertical']
         horizontal = directions['horizontal']
-
+        stack_time_aligned_all = {}
         minimum: dict = {}
         for key, item in stack_in.items():
             ci_arr: list[npt.NDArray] = list(map(lambda x: x[0], item))  # calcium imaging array
@@ -87,10 +87,24 @@ class RetinotopicMapsUtils:
 
             minimum[key] = min_length
 
+            stack_cut: list[npt.NDArray[np.float16]] = [trial[:, :, :min_length] for trial in onset_aligned]
+            stack_time_aligned: npt.NDArray[np.float16] = np.stack(stack_cut, axis=3)
+            stack_time_aligned_all[key] = stack_time_aligned
+
         min_hor: np.int32 = np.min([item for key, item in minimum.items() if key in horizontal])
         min_ver: np.int32 = np.min([item for key, item in minimum.items() if key in vertical])
 
-        return min_hor, min_ver
+        for key,val in  stack_time_aligned_all.items():
+            if key in horizontal:
+                shorted_trial_length_two_conditions=min_hor
+            else:
+                shorted_trial_length_two_conditions = min_ver
+
+            stack_time_aligned_all[key] = stack_time_aligned_all[key][:, :,:shorted_trial_length_two_conditions, :]
+
+
+
+        return min_hor, min_ver, stack_time_aligned_all
 
     @staticmethod
     def group_by_direction(

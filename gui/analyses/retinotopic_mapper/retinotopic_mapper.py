@@ -112,6 +112,14 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
         processed_files = 0
 
         results = []
+        # import time
+        # from pathlib import PurePath
+        # import glob
+        # folder = r'C:\Users\sp3660\Documents\Projects\LabNY\Amsterdam\Data\2408_RegistrationTest\20-Aug-2024_2\save_directory'
+        # if glob.glob(folder+'\*.pkl'):
+        #     with open(glob.glob(folder+'\*.pkl')[0], 'rb') as f:
+        #         stack = pickle.load(f)
+        # else:
         for i, path in enumerate(path_stimuli):
             if not process_stack_callback(i, total_files):
                 break
@@ -124,54 +132,51 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
                 return_stimon_info=True
             )
 
-            result = (path[0], path[1], cleaned_data, path[3], stim_info)
+            result = (path[0], path[1], cleaned_data.astype(np.float16), path[3], stim_info)
             results.append(result)
             if not process_stack_callback(i + 1, total_files):
                 break
 
         stack: dict[str, list[tuple[npt.NDArray, pd.DataFrame]]] = self.group_by_direction(results)
+            # timestr = time.strftime("%Y%m%d-%H%M%S")
+            # datapath = str(PurePath(folder) / f'{PurePath(folder).stem}_analysis_{timestr}.pkl')
+            # if not os.path.isfile(datapath):
+            #     with open(datapath, 'wb') as f:
+            #         # Pickle the 'data' dictionary using the highest protocol available.
+            #         pickle.dump(results, f, pickle.HIGHEST_PROTOCOL)
 
         min_hor_dur: np.int32  # minimal horizontal duration
         min_ver_dur: np.int32  # minimal vertical duration
         # used for trimming the signals in the following for loop which calls self._process_by_direction
 
-        min_hor_dur, min_ver_dur = self.prepare_time_alignment(stack)
+        min_hor_dur, min_ver_dur, stack_time_aligned_all = self.prepare_time_alignment(stack)
 
         camera_sampling_rate: np.float32 = self.acquisition_parameters.camera_sampling_rate
         sweep_rate: dict[np.float32] = self.acquisition_parameters.sweep_rate
         phase_map_smoothing_factor: np.int32 = self.acquisition_parameters.phase_map_smoothing_factor
 
-        stack_time_aligned: list = []
         stimon_info: list = []
         direction_order: list = []
-        for stim_dir, item in stack.items():
-            if (stim_dir == 'left2right') or (stim_dir == 'right2left'):
-                min_dur_trimming: np.int32 = min_hor_dur
-            else:  # 'top_to_bottom' or 'bottom2top'
-                min_dur_trimming: np.int32 = min_ver_dur
+        for stim_dir, item in stack_time_aligned_all.items():
 
-            (stack_loop, self.magnitude_map[stim_dir], self.phase_map[stim_dir],
+            (self.magnitude_map[stim_dir], self.phase_map[stim_dir],
              self.smoothed_phase_map[stim_dir], stimon_on_loop) = (
                 self._process_by_direction(
                     item,
                     sweep_rate=sweep_rate[stim_dir],
                     camera_sampling_rate=camera_sampling_rate,
                     phase_map_smoothing_factor=phase_map_smoothing_factor,
-                    min_dur_trimming=min_dur_trimming,
                     return_stimon_info=True
                 )
             )
-
             direction_order.append(stim_dir)
             stimon_info.append(stimon_on_loop)
-            stack_time_aligned.append(stack_loop)
-            del stack_loop
 
-        direction_length = list(map(lambda x: x.shape[0], stack_time_aligned))
-        height = stack_time_aligned[0].shape[1]
-        width = stack_time_aligned[0].shape[2]
+        direction_length = list(map(lambda x: x[stack_time_aligned_all.keys()[0]].shape[0], stack_time_aligned_all))
+        height = stack_time_aligned_all[stack_time_aligned_all.keys()[0]].shape[1]
+        width = stack_time_aligned_all[stack_time_aligned_all.keys()[0]].shape[2]
 
-        self.stack_time_aligned = np.concatenate(stack_time_aligned, axis=0)
+        self.stack_time_aligned = np.concatenate([val for val in stack_time_aligned_all.values()], axis=0)
 
         stimon_info = np.concatenate(stimon_info, axis=0)
 
@@ -194,7 +199,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
             stack: list[tuple[npt.NDArray, pd.DataFrame]],
             sweep_rate: np.float32,
             camera_sampling_rate: np.float32,
-            min_dur_trimming: np.int32,
+            # min_dur_trimming: np.int32,
             phase_map_smoothing_factor: np.int32 = 5,
             return_stimon_info: bool = False,
     ) -> tuple[npt.NDArray, npt.NDArray, npt.NDArray, npt.NDArray, npt.NDArray]:
@@ -233,10 +238,11 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
         """
 
-        stack_time_aligned, _ = self._time_align_stack(
-            list(map(lambda x: x[0], stack)),
-            min_dur_trimming=min_dur_trimming
-        )
+        # stack_time_aligned, _ = self._time_align_stack(
+        #     list(map(lambda x: x[0], stack)),
+        #     min_dur_trimming=min_dur_trimming
+        # )
+        stack_time_aligned=stack
 
         # find outliers and remove them
         # these outliers correspond to frames where
@@ -267,9 +273,9 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
             stimon_info = np.ceil(np.mean(stimon_info, axis=0)).astype(np.uint8)
             stimon_info = stimon_info[~outliers]
 
-            return stack_time_aligned, magnitude_map, phase_map, smoothed_phase_map, stimon_info
+            return  magnitude_map, phase_map, smoothed_phase_map, stimon_info
         else:
-            return stack_time_aligned, magnitude_map, phase_map, smoothed_phase_map
+            return  magnitude_map, phase_map, smoothed_phase_map
 
     @staticmethod
     def _generate_sign_map(
