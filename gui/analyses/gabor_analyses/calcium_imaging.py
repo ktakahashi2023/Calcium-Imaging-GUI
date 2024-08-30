@@ -306,7 +306,7 @@ class CalciumImaging(
             metadata=self._load_metadata(time_file),
             begin_last_frame_idx=analog_info.get('begin_last_frame_idx'),
             begin_stimulus_idx=analog_info.get('begin_stimulus_idx'),
-            last_nonblack_frame=image_info.get('first_black_frame'),
+            last_nonblack_frame=image_info.get('last_accepted_video_frame'),
             analog_sampling_rate=experiment_parameters.analog_sampling_rate
         )
 
@@ -314,8 +314,8 @@ class CalciumImaging(
 
         image_processed = image_raw.copy()
 
-        if analysis_parameters.do_gaussian_smoothing:
-            image_processed = self.apply_gaussian_smoothing(image_processed, analysis_parameters.gaussian_smoothing)
+        # if analysis_parameters.do_gaussian_smoothing:
+        #     image_processed = self.apply_gaussian_smoothing(image_processed, analysis_parameters.gaussian_smoothing)
 
         clean_timestamps = metadata['analog_aligned']['frame_time'][:image_info['last_accepted_video_frame']]
 
