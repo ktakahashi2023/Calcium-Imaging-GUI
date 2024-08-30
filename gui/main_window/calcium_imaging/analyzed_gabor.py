@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (
 from .utils.top_dock_widget import TopDockWidget
 from .utils.video_data_manager.players import ColorMapPlayer
 from .utils.mask_curator import MaskCurator
-from .utils.intensity_analyzer import IntensityAnalyzer
+# from .utils.intensity_analyzer import IntensityAnalyzer
 from .utils.video_data_manager import VideoDataManager
 
 from gui.analyses import CalciumImaging

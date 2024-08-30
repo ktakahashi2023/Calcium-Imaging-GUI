@@ -103,10 +103,10 @@ class CalciumImaging(
         analog_sampling_rate: np.int32 = np.int32(1000),
         kernel_smoothing_factor: np.int32 = np.int32(5),
         dark_frames_detection_threshold: np.float32 = np.float32(0.75),
-        do_gaussian_smoothing:  bool = True,
+        do_gaussian_smoothing:  bool = False,
         smoothing_sigma: np.float32 = np.float32(1.5),
         smoothing_radius: np.int32 = np.int32(1),
-        smoothing_spatial: bool = True,
+        smoothing_spatial: bool = False,
         smoothing_temporal: bool = False
     ):
 
