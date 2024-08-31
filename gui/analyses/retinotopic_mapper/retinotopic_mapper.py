@@ -2,21 +2,21 @@ import glob as glb
 import os
 import pickle
 
+import matplotlib.pyplot as plt
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
-from scipy.fft import rfft, rfftfreq
 from scipy.ndimage import gaussian_filter
-from scipy.stats import zscore
 
 from ..gabor_analyses.calcium_imaging import CalciumImaging
 from .retinotopic_plots import RetinotopicPlots
+from .time_alignment import TimeAlignment
 from .utils import RetinotopicMapsUtils
 from ..parameters import AcquisitionParameters, AnalysisParameters
 
 
-class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
+class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots, TimeAlignment):
 
     def __init__(
             self,
@@ -84,8 +84,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
         # preallocating fields
         self.phase_map: dict[str, npt.NDArray] = {}
-        self.magnitude_map: dict[str, npt.NDArray] = {}
-        self.smoothed_phase_map: dict[str, npt.NDArray] = {}
+        self.power_map: dict[str, npt.NDArray] = {}
         self.sign_map: npt.NDArray | None = None
 
     def generate_maps_gui(self, process_stack_callback: callable) -> None | dict:
@@ -108,18 +107,10 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
         paths: list[str] = list(self._get_filepaths(self.directories.get('mixed'), return_filename=True))
         path_stimuli = self.files_wfield_stimuli_alignment(paths, self.flip_info.groupby('trial_start'))
 
-        total_files = len(path_stimuli)
+        total_files = len(path_stimuli) + 14
         processed_files = 0
 
-        results = []
-        # import time
-        # from pathlib import PurePath
-        # import glob
-        # folder = r'C:\Users\sp3660\Documents\Projects\LabNY\Amsterdam\Data\2408_RegistrationTest\20-Aug-2024_2\save_directory'
-        # if glob.glob(folder+'\*.pkl'):
-        #     with open(glob.glob(folder+'\*.pkl')[0], 'rb') as f:
-        #         stack = pickle.load(f)
-        # else:
+        results: list = []
         for i, path in enumerate(path_stimuli):
             if not process_stack_callback(i, total_files):
                 break
@@ -137,145 +128,90 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
             if not process_stack_callback(i + 1, total_files):
                 break
 
+        count: int = i
+
         stack: dict[str, list[tuple[npt.NDArray, pd.DataFrame]]] = self.group_by_direction(results)
-            # timestr = time.strftime("%Y%m%d-%H%M%S")
-            # datapath = str(PurePath(folder) / f'{PurePath(folder).stem}_analysis_{timestr}.pkl')
-            # if not os.path.isfile(datapath):
-            #     with open(datapath, 'wb') as f:
-            #         # Pickle the 'data' dictionary using the highest protocol available.
-            #         pickle.dump(results, f, pickle.HIGHEST_PROTOCOL)
+        count += 1  # first non-loop for callback
+        process_stack_callback(count, total_files)
 
         min_hor_dur: np.int32  # minimal horizontal duration
         min_ver_dur: np.int32  # minimal vertical duration
         # used for trimming the signals in the following for loop which calls self._process_by_direction
 
-        min_hor_dur, min_ver_dur, stack_time_aligned_all = self.prepare_time_alignment(stack)
+        stack_time_aligned_all, direction_dur, _stimon_info = self._time_align(stack)
+        count += 1  # second non-loop for callback
+        process_stack_callback(count, total_files)
 
-        camera_sampling_rate: np.float32 = self.acquisition_parameters.camera_sampling_rate
-        sweep_rate: dict[np.float32] = self.acquisition_parameters.sweep_rate
         phase_map_smoothing_factor: np.int32 = self.acquisition_parameters.phase_map_smoothing_factor
+        count += 1  # third non-loop callback
+        process_stack_callback(count, total_files)
 
-        stimon_info: list = []
         direction_order: list = []
+        stimon_info: list = []
+        stack_time_aligned: list = []
         for stim_dir, item in stack_time_aligned_all.items():
-
-            (self.magnitude_map[stim_dir], self.phase_map[stim_dir],
-             self.smoothed_phase_map[stim_dir], stimon_on_loop) = (
-                self._process_by_direction(
-                    item,
-                    sweep_rate=sweep_rate[stim_dir],
-                    camera_sampling_rate=camera_sampling_rate,
-                    phase_map_smoothing_factor=phase_map_smoothing_factor,
-                    return_stimon_info=True
-                )
-            )
+            self.power_map[stim_dir], self.phase_map[stim_dir] = self._compute_phase_magnitude_maps(item)
+            stack_time_aligned.append(item)
+            stimon_info.append(_stimon_info[stim_dir])
             direction_order.append(stim_dir)
-            stimon_info.append(stimon_on_loop)
 
-        direction_length = list(map(lambda x: x[stack_time_aligned_all.keys()[0]].shape[0], stack_time_aligned_all))
-        height = stack_time_aligned_all[stack_time_aligned_all.keys()[0]].shape[1]
-        width = stack_time_aligned_all[stack_time_aligned_all.keys()[0]].shape[2]
+            count += 1  # fourth from seventh second callback
+            if not process_stack_callback(count, total_files):
+                break
 
-        self.stack_time_aligned = np.concatenate([val for val in stack_time_aligned_all.values()], axis=0)
+        height: int = stack_time_aligned_all[list(stack_time_aligned_all.keys())[0]].shape[1]
+        width: int = stack_time_aligned_all[list(stack_time_aligned_all.keys())[0]].shape[2]
+
+        self.stack_time_aligned = np.concatenate(stack_time_aligned, axis=0)
+        count += 1  # eight non-loop for callback
+        process_stack_callback(count, total_files)
 
         stimon_info = np.concatenate(stimon_info, axis=0)
 
         np.save(os.path.join(self.directories['save_directory'], 'stimon_info.npy'), stimon_info)
 
         self.export_npy_movie(suppress_open_window=True)
+        count += 1  # ninth non-loop for callback
+        process_stack_callback(count, total_files)
         self.export_avi_movie(suppress_open_window=True)
+        count += 1  # tenth non-loop for callback
+        process_stack_callback(count, total_files)
 
         self._export_avi_movie(
             to_save=self.stack_watershed_segmented,
             path=os.path.join(self.directories['save_directory'], f"watershed_active_region.avi"),
         )
+        count += 1  # eleventh non-loop for callback
+        process_stack_callback(count, total_files)
 
-        self.sign_map = self._generate_sign_map(self.smoothed_phase_map, phase_map_smoothing_factor)
+        self.sign_map = self._generate_sign_map(self.phase_map, phase_map_smoothing_factor)
+        count += 1  # twelfth non-loop for callback
+        process_stack_callback(count, total_files)
 
-        return dict(order=direction_order, length=direction_length, height=height, width=width)
+        self.plot_phase_maps()
+        count += 1  # thirteenth non-loop for callback
+        process_stack_callback(count, total_files)
+        self.plot_sign_map()
+        count += 1  # fourteenth non-loop for callback
+        process_stack_callback(count, total_files)
 
-    def _process_by_direction(
-            self,
-            stack: list[tuple[npt.NDArray, pd.DataFrame]],
-            sweep_rate: np.float32,
-            camera_sampling_rate: np.float32,
-            # min_dur_trimming: np.int32,
-            phase_map_smoothing_factor: np.int32 = 5,
-            return_stimon_info: bool = False,
-    ) -> tuple[npt.NDArray, npt.NDArray, npt.NDArray, npt.NDArray, npt.NDArray]:
-        """
-        Processes the given stack by direction to create retinotopic maps.
+        return dict(order=direction_order, length=direction_dur, height=height, width=width)
 
-        This function performs several operations on the input stack:
-        1. Time-aligns the stack using `_time_align_stack` method.
-        2. Computes the z-score of the mean intensity of each frame to find outliers and removes them.
-        3. Executes a real Fast Fourier Transform (FFT) on the stack.
-        4. Identifies the nearest frequency maps to the given sweep frequency.
-        5. Calculates magnitude and phase maps from the nearest frequency maps.
+    @staticmethod
+    def _compute_phase_magnitude_maps(
+            stack_time_aligned: list[tuple[npt.NDArray, pd.DataFrame]],
+    ) -> tuple[npt.NDArray, npt.NDArray]:
 
-        Parameters
-        ----------
-        stack : tuple[str, list[tuple[npt.NDArray, pd.DataFrame]]]
-            A tuple containing an identifier string and a list of tuples, each containing a numpy array
-            and a pandas DataFrame representing the data to process.
-        sweep_freq : np.float32
-            The sweep frequency in Hz to find the nearest frequency in the Fourier transform.
-        camera_sampling_rate : np.float32
-            The sampling rate of the camera in Hz.
+        spectrum_movie = np.fft.fft(stack_time_aligned, axis=0)
 
-        Returns
-        -------
-        tuple[npt.NDArray, np.float64, np.float64]
-            A tuple containing:
-            - The time-aligned stack after outlier removal (npt.NDArray)
-            - Magnitude map of the nearest frequency maps (np.float64)
-            - Phase map of the nearest frequency maps (np.float64)
+        power_movie = (np.abs(spectrum_movie) * 2.) / np.size(stack_time_aligned, 0)
+        power_map = np.abs(power_movie[1, :, :])
 
-        Notes
-        -----
-        The function uses z-score for outlier detection, where frames with a z-score greater
-        than 2 are considered outliers.
+        phase_movie = np.angle(spectrum_movie)
+        phase_map = -1 * phase_movie[1, :, :]
+        phase_map = phase_map % (2 * np.pi)
 
-        """
-
-        # stack_time_aligned, _ = self._time_align_stack(
-        #     list(map(lambda x: x[0], stack)),
-        #     min_dur_trimming=min_dur_trimming
-        # )
-        stack_time_aligned=stack
-
-        # find outliers and remove them
-        # these outliers correspond to frames where
-        # a large whitening artifact occurs
-        stack_mean = zscore(np.mean(stack_time_aligned, axis=(1, 2)))  # mean intensity of each frame
-
-        outliers = stack_mean > 2
-
-        stack_time_aligned = stack_time_aligned[~outliers, :, :]
-
-        freqs: npt.NDArray = rfftfreq(stack_time_aligned.shape[0], (1 / camera_sampling_rate))
-
-        fourier_transf: npt.NDArray = rfft(stack_time_aligned, axis=0)
-
-        deviations: npt.NDArray = np.abs(freqs - sweep_rate)
-
-        nearest_maps: npt.NDArray = fourier_transf[np.argmin(deviations), :, :]
-        magnitude_map: np.float64 = np.absolute(nearest_maps)
-        phase_map: np.float64 = np.angle(nearest_maps)
-
-        smoothed_phase_map = gaussian_filter(phase_map, phase_map_smoothing_factor)
-
-        if return_stimon_info:
-            stimon_info = list(map(lambda x: x[2], stack))
-            min_length: np.int32 = np.min([trial.size for trial in stimon_info])
-            stack_cut: list[npt.NDArray[np.float64]] = [trial[:min_length] for trial in stimon_info]
-            stimon_info: npt.NDArray[np.float64] = np.stack(stack_cut, axis=0)
-            stimon_info = np.ceil(np.mean(stimon_info, axis=0)).astype(np.uint8)
-            stimon_info = stimon_info[~outliers]
-
-            return  magnitude_map, phase_map, smoothed_phase_map, stimon_info
-        else:
-            return  magnitude_map, phase_map, smoothed_phase_map
+        return power_map, phase_map
 
     @staticmethod
     def _generate_sign_map(
@@ -293,6 +229,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
 
         sign_map = np.sin(np.angle(grad1) - np.angle(grad2))
         sign_map = gaussian_filter(sign_map, phase_map_smoothing_factor)
+
         return sign_map
 
     @staticmethod
@@ -328,10 +265,10 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots):
         min_length: np.int32 = np.min([trial.shape[2] for trial in stack])  # same
         stack_cut: list[npt.NDArray[np.float64]] = [trial[:, :, :min_length] for trial in stack]  # same
 
-        stack_time_aligned: npt.NDArray[np.float64] = np.stack(stack_cut, axis=3)  # same
+        stack_time_aligned: npt.NDArray[np.float64] = np.stack(stack_cut, axis=3)
 
-        stack_time_aligned: npt.NDArray[np.float64] = stack_time_aligned.mean(axis=3)  # same
-        stack_time_aligned = np.transpose(stack_time_aligned, (2, 0, 1))  # same
+        stack_time_aligned: npt.NDArray[np.float64] = stack_time_aligned.mean(axis=3)
+        stack_time_aligned = np.transpose(stack_time_aligned, (2, 0, 1))
         grand_average_stack: npt.NDArray[np.float64] = np.mean(np.concatenate(stack, axis=2), axis=2)
 
         return stack_time_aligned, grand_average_stack

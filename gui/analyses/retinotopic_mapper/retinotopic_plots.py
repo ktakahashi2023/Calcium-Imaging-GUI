@@ -59,7 +59,7 @@ class RetinotopicPlots:
 
         fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
 
-        fig.savefig(os.path.join(self.directories['save_directory'], 'sign_map.png'), dpi=1000)
+        fig.savefig(os.path.join(self.directories['save_directory'], 'sign_map.jpg'))
         fig.show(False)
 
         return None

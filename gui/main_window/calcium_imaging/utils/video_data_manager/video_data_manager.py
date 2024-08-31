@@ -189,7 +189,7 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
         min_threshold = color_map_info['min_threshold']
         max_threshold = color_map_info['max_threshold']
 
-        video = self.stack_time_aligned.copy()
+        video = self.stack_time_aligned.copy() * 10 ** 4
 
         video[video < min_threshold] = min_threshold
         video[video > max_threshold] = max_threshold

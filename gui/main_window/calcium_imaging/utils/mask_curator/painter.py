@@ -170,10 +170,10 @@ class MaskPainter(QWidget):
 
     def generate_mask(self):
         if self.background.isNull():
-            return
+            return None
 
         if not self.drawn_pixels_coord:
-            return
+            return None
 
         polygon = QPolygon([QPoint(x, y) for x, y in self.drawn_pixels_coord])
 
@@ -200,7 +200,7 @@ class MaskPainter(QWidget):
 
         if os.path.exists(mask_save_name):
             current_time = datetime.now().strftime("%Y%m%d_%H%M%S")
-            mask_save_name = os.path.join(self.mask_save_name, f"{PurePath(mask_save_name).stem}_{current_time}.png")
+            mask_save_name = os.path.join(PurePath(mask_save_name).parent, f"{PurePath(mask_save_name).stem}_{current_time}.png")
         else:
             pass
 

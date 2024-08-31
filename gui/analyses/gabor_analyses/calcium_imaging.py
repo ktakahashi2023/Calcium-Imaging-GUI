@@ -153,7 +153,7 @@ class CalciumImaging(
             stimon_info.append(info_loop)
             del info_loop
 
-        self.stack_time_aligned, self.grand_average_stack = self._time_align_stack(results)
+        self.stack_time_aligned, self.grand_average_stack = self._time_align_stack(results, min_dur_trimming=None)
 
         self.export_npy_movie(suppress_open_window=True)
         self.export_avi_movie(
@@ -183,12 +183,12 @@ class CalciumImaging(
         return self.stack_time_aligned
 
     def process_stack_gui(self, process_stack_callback: callable):
-        paths = list(self._get_filepaths(self.directories.get('mixed')))
+        paths: list = list(self._get_filepaths(self.directories.get('mixed')))
         paths = paths[:-1]
 
-        results = []
-        stimon_info = []
-        total_files = len(paths)
+        results: list = []
+        stimon_info: list = []
+        total_files: int = len(paths) + 6
 
         for i, path in enumerate(paths):
             if not process_stack_callback(i, total_files):
@@ -207,20 +207,33 @@ class CalciumImaging(
             if not process_stack_callback(i + 1, total_files):
                 break
 
-        # TODO fix min_length!
-        self.stack_time_aligned, self.grand_average_stack = self._time_align_stack(results)
+        count: int = i
+
+        self.stack_time_aligned, self.grand_average_stack = self._time_align_stack(
+            results,
+            min_dur_trimming=None
+        )
+        count += 1  # first non-loop for callback
+        process_stack_callback(count, total_files)
 
         self.export_npy_movie(suppress_open_window=True)
+        count += 1  # second non-loop for callback
+        process_stack_callback(count, total_files)
+
         self.export_avi_movie(
             suppress_open_window=True,
             camera_sampling_rate=self.acquisition_parameters.camera_sampling_rate
         )
+        count += 1  # third non-loop for callback
+        process_stack_callback(count, total_files)
 
         self._export_avi_movie(
             to_save=self.stack_watershed_segmented,
             path=os.path.join(self.directories['save_directory'], f"watershed_active_region.avi"),
             camera_sampling_rate=self.acquisition_parameters.camera_sampling_rate
         )
+        count += 1  # fourth non-loop for callback
+        process_stack_callback(count, total_files)
 
         # handle stimon info
         nframes = self.stack_time_aligned.shape[0]
@@ -230,10 +243,16 @@ class CalciumImaging(
         stimon_info = np.mean(stimon_info, axis=0)
         stimon_info = np.ceil(stimon_info).astype(np.uint8)
 
+        count += 1  # fifth non-loop for callback
+        process_stack_callback(count, total_files)
+
         np.save(
             os.path.join(self.directories['save_directory'], f"stimon_info.npy"),
             stimon_info
         )
+
+        count += 1  # sixth non-loop for callback
+        process_stack_callback(count, total_files)
 
         return self.stack_time_aligned
 
@@ -299,7 +318,8 @@ class CalciumImaging(
         image_raw, image_info = self._load_image_file(
             image_file,
             experiment_parameters.camera_sampling_rate,
-            dark_frames_detection_threshold=analysis_parameters.dark_frames_detection_threshold
+            dark_frames_detection_threshold=analysis_parameters.dark_frames_detection_threshold,
+            blue_only=blue_only
         )
 
         metadata: dict[str, dict[str, any]] = self.analog_image_realignment(

@@ -288,7 +288,7 @@ class PlaybackControlsWidget(QDockWidget):
 
         self.intensity_analysis_button = QPushButton()
         self.intensity_analysis_button.setIcon(
-            get_icon_from_resources('gui.icons', 'intensity_icon.jpg')
+            get_icon_from_resources('gui.icons', 'intensity_icon.png')
         )
         self.intensity_analysis_button.setText("Intensity Analysis")
 
