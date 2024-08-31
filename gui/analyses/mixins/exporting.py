@@ -84,7 +84,6 @@ class ExportMixin:
         root, save_path = self._save_path_check(path=path,  format='avi')
 
         maxmov = np.nanpercentile(to_save[::max(1, len(to_save) // 100)], 99.75)
-
         minmov = np.nanpercentile(to_save[::max(1, len(to_save) // 100)], 1)
 
         data = 255 * (to_save - minmov) / (maxmov - minmov)
