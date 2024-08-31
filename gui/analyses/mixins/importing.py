@@ -305,7 +305,8 @@ class ImportMixin:
     def _load_image_file(
             image_file: str,
             sfreq: np.float32,
-            dark_frames_detection_threshold: np.float32
+            dark_frames_detection_threshold: np.float32,
+            blue_only: bool
     ) -> tuple[npt.NDArray, dict]:
         """
         Load image data and infer frame types.
@@ -389,8 +390,6 @@ class ImportMixin:
         frame_mask[dark_idx_end_rec]: npt.NDArray = False
         frame_mask[dark_idx_all_rec[dark_idx_all_rec < dark_idx_threshold]]: npt.NDArray = False
         last_accepted_video_frame = dark_idx_end_rec[0] - 1
-        #TEMPORARY HARD CODE FOR DATA 20-Aug-2024_2
-        blue_only=True
 
         def cut_end(last_accepted_video_frame, data_to_stimulus):
             """
@@ -530,11 +529,11 @@ class ImportMixin:
 
         """
 
-        analog_data, analog_info = analog_file  # same in both routines
+        analog_data, analog_info = analog_file
 
-        analog_data[0, :] = False  # same in both routines
+        analog_data[0, :] = False
 
-        zscored: npt.NDArray[np.uint16] = zscore(analog_data, axis=1)  # same in both routines
+        zscored: npt.NDArray[np.uint16] = zscore(analog_data, axis=1)
 
         analog_data[stimulus_line, :] = correct_visual_stimulus_voltage(
             analog_data[stimulus_line, :],
@@ -551,13 +550,14 @@ class ImportMixin:
 
         # analog_info['begin_stimulus_idx'] = np.int32(np.argmax(analog_data[stimulus_line, :] == 1))
 
-        # HERE MISSING THIS TEMPPRARY ADDED A N IF CONDITION. THE GABOR VSTIMULUS LINE SHOUDL BE LONGER
+        # HERE MISSING THIS TEMPORARY ADDED A N IF CONDITION. THE GABOR VSTIMULUS LINE SHOUDL BE LONGER
 
-        if np.sum(analog_data[stimulus_line, :])>200:
-            analog_info['begin_stimulus_idx'] =np.int32(np.argwhere(analog_data[stimulus_line, :] == 1)[0])[0]
+        # TODO modify
 
+        if np.sum(analog_data[stimulus_line, :]) > 200:
+            analog_info['begin_stimulus_idx'] = np.int32(np.argwhere(analog_data[stimulus_line, :] == 1)[0])[0]
         else:
-            analog_info['begin_stimulus_idx'] =np.int32(np.argwhere(analog_data[stimulus_line, :] == 1)[-1])[0]
+            analog_info['begin_stimulus_idx'] = np.int32(np.argwhere(analog_data[stimulus_line, :] == 1)[-1])[0]
 
         blue_prop = np.round(np.sum(analog_data[blue_line, :])/analog_data[blue_line, :].size * 100)
         violet_prop = np.round(np.sum(analog_data[violet_line, :])/analog_data[violet_line, :].size * 100)
