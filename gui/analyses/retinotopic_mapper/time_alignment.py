@@ -18,7 +18,7 @@ class TimeAlignment:
     def _time_align(
             self,
             stack_in: list[tuple[int, str, npt.NDArray, pd.DataFrame]]
-    ) -> tuple[dict[npt.NDArray], dict[np.int32]]:
+    ) -> tuple[dict[npt.NDArray], dict[np.int32], dict[npt.NDArray]]:
 
         minimum: dict = {}
         stimon_info: dict = {}
@@ -32,7 +32,7 @@ class TimeAlignment:
             minimum[key] = min_length
 
             stack_time_aligned_all[key] = self._cut_stack_time_aligned(onset_aligned, min_length)
-            stimon_info[key] = self._cut_stimon(time_arr)
+            stimon_info[key] = self._cut_stimon(time_arr, min_length)
 
         min_hor: np.int32 = np.min([item for key, item in minimum.items() if key in self.horizontal])
         min_ver: np.int32 = np.min([item for key, item in minimum.items() if key in self.vertical])
