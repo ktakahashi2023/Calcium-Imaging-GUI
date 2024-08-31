@@ -17,7 +17,7 @@ class RetinotopicPlots:
         and one for the phase. The method saves the figure in a specified directory and opens the saved file location.
         """
 
-        magnitude_map: dict[str, npt.NDArray] = self.magnitude_map
+        power_map: dict[str, npt.NDArray] = self.power_map
         phase_map: dict[str, npt.NDArray] = self.phase_map
 
         direction_titles: dict[str, str] = self.direction_titles
@@ -25,14 +25,14 @@ class RetinotopicPlots:
         fig = plt.figure(layout='constrained', figsize=(16, 6))
         subfigures: chain = chain.from_iterable(fig.subfigures(nrows=2, ncols=2, wspace=0.07))
 
-        for direction, subfig in zip(magnitude_map.keys(), subfigures):
+        for direction, subfig in zip(power_map.keys(), subfigures):
 
-            magnitude_ax, phase_ax = subfig.subplots(nrows=1, ncols=2)
+            power_ax, phase_ax = subfig.subplots(nrows=1, ncols=2)
 
-            im = magnitude_ax.imshow(magnitude_map[direction], origin="lower")
-            subfig.colorbar(im, ax=magnitude_ax)
-            magnitude_ax.axis('off')
-            magnitude_ax.set_title("Magnitude map")
+            im = power_ax.imshow(power_map[direction], origin="lower")
+            subfig.colorbar(im, ax=power_ax)
+            power_ax.axis('off')
+            power_ax.set_title("Magnitude map")
 
             im = phase_ax.imshow(phase_map[direction], cmap="hsv", vmin=-np.pi, vmax=np.pi, origin="lower")
             subfig.colorbar(im, ax=phase_ax)
@@ -43,16 +43,22 @@ class RetinotopicPlots:
         fig.savefig(os.path.join(self.directories['save_directory'], 'phase_magnitude_maps.png'), dpi=1000)
         fig.show()
 
-        os.startfile(self.directories['save_directory'])
-
         return None
 
     def plot_sign_map(self):
 
         fig, ax = plt.subplots(1, 1)
         im = ax.imshow(self.sign_map, cmap="jet", vmin=-1, vmax=1)
-        ax.set_title("Sign map")
-        fig.colorbar(im, ax=ax)
+
+        ax.axis('off')
+
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        ax.spines['bottom'].set_visible(False)
+        ax.spines['left'].set_visible(False)
+
+        fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
+
         fig.savefig(os.path.join(self.directories['save_directory'], 'sign_map.png'), dpi=1000)
         fig.show(False)
 
@@ -87,7 +93,7 @@ class RetinotopicPlots:
         repeated access.
         """
         to_return: dict[str, str] = {}
-        for direction in self.experiment_parameters.sweep_rate.keys():
+        for direction in self.acquisition_parameters.sweep_rate.keys():
             modified_direction: str = direction.title().replace("2", " to ")
             match modified_direction:
                 case 'Left to Right':
