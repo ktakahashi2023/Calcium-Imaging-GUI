@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (
 from .utils.top_dock_widget import TopDockWidget
 from .utils.video_data_manager.players import ColorMapPlayer
 from .utils.mask_curator import MaskCurator
-# from .utils.intensity_analyzer import IntensityAnalyzer
+# from .intensity_analyzer import IntensityAnalyzer
 from .utils.video_data_manager import VideoDataManager
 
 from gui.analyses import CalciumImaging
@@ -169,20 +169,21 @@ class AnalyzedGaborWidget(QWidget):
                     )
 
     def open_intensity_analyzer(self):
-        video_frame: QImage
-        video_frame_colormap: QImage
-        video_frame, video_frame_colormap = self._prepare_frame_colormap(
-            return_both=True,
-            capture_watershed=False
-        )
-
-        self.intensity_analyzer_window: object = IntensityAnalyzer(
-            stack_time_aligned=np.load(os.path.join(self.save_directory, 'stack_time_aligned.npy')),
-            video_frame=video_frame,
-            video_frame_colormap=video_frame_colormap
-        )
-
-        self.intensity_analyzer_window.show()
+        pass
+        # video_frame: QImage
+        # video_frame_colormap: QImage
+        # video_frame, video_frame_colormap = self._prepare_frame_colormap(
+        #     return_both=True,
+        #     capture_watershed=False
+        # )
+        #
+        # self.intensity_analyzer_window: object = IntensityAnalyzer(
+        #     stack_time_aligned=np.load(os.path.join(self.save_directory, 'stack_time_aligned.npy')),
+        #     video_frame=video_frame,
+        #     video_frame_colormap=video_frame_colormap
+        # )
+        #
+        # self.intensity_analyzer_window.show()
 
     def update_timer_widgets(self):
         time: dict[str, np.float32] = self.video.calculate_current_time()

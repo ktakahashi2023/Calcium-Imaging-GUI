@@ -209,12 +209,14 @@ class CalciumImaging(
 
         count: int = i
 
-        self.stack_time_aligned, self.grand_average_stack = self._time_align_stack(
+        self.stack_time_aligned, self.grand_average_stack, _ = self._time_align_stack(
             results,
             min_dur_trimming=None
         )
         count += 1  # first non-loop for callback
         process_stack_callback(count, total_files)
+
+        del results
 
         self.export_npy_movie(suppress_open_window=True)
         count += 1  # second non-loop for callback
@@ -250,6 +252,7 @@ class CalciumImaging(
             os.path.join(self.directories['save_directory'], f"stimon_info.npy"),
             stimon_info
         )
+        del stimon_info, nframes
 
         count += 1  # sixth non-loop for callback
         process_stack_callback(count, total_files)

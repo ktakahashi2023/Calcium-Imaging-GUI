@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QVBoxLayout, QGridLayout, QWidget, QPushButton, QGroupBox
+from PyQt6.QtWidgets import QVBoxLayout, QWidget, QPushButton, QGroupBox
 
 from ..constants import welcoming_central_widget
 

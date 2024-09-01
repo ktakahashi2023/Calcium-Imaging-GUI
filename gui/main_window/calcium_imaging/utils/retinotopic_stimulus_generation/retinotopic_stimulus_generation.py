@@ -59,7 +59,9 @@ class RetinotopicStimulusGeneration:
     def generate_retinotopic_map(self, direction_length: list, height: int, width: int):
 
         stimuli: list = []
-        for direction, length, in zip(self.directions, direction_length):
+        for direction, length_key, in zip(self.directions, direction_length):
+
+            length = direction_length[length_key]
 
             step_width = self.speed / self.target_frame_rate
             stimulus = self._generate_stimulus(step_width, direction)
@@ -71,7 +73,7 @@ class RetinotopicStimulusGeneration:
                 stimulus = self._generate_stimulus(step_width, direction)
             else:
                 pass
-            stimuli.append((length, stimulus))
+            stimuli.append(stimulus)
 
         stimuli: npt.NDArray = np.concatenate(stimuli, axis=0)
 

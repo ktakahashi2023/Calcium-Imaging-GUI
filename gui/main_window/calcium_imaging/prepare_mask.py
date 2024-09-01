@@ -1,9 +1,8 @@
 import os
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QWidget, QGridLayout, QSplitter, QLabel, QHBoxLayout
+from PyQt6.QtWidgets import QWidget, QGridLayout, QLabel
 from PyQt6.QtGui import QImage, QPixmap, QColor
-from .utils.mask_curator.mask_curator import MaskCurator
 
 
 class PrepareMask(QWidget):
@@ -12,19 +11,6 @@ class PrepareMask(QWidget):
         self.setObjectName("PrepareMask")
 
     def prepare_mask(self, gabor_mask_path, retinotopic_mask_path):
-
-        # retino_img = QImage(os.path.join(retinotopic_mask_path, 'save_directory', 'retinotopic_map.jpg'))
-        #
-        # if retino_img.format() != QImage.Format.Format_RGB32:
-        #     retino_img = retino_img.convertToFormat(QImage.Format.Format_RGB32)
-        #
-        # self.mask = MaskCurator(
-        #     video_frame_colormap=retino_img,
-        #     retinotopy_or_gabor='retinotopy',
-        #     save_directory=os.path.join(retinotopic_mask_path, 'save_directory')
-        # )
-        #
-        # self.mask.show()
 
         self.retino_img = QImage(os.path.join(retinotopic_mask_path, 'save_directory', 'retinotopy_mask.png'))
         self.gabor_img = QImage(gabor_mask_path)

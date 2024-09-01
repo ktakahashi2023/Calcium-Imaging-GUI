@@ -164,7 +164,7 @@ class SelectFolderPrepareMask(QDialog):
         super().__init__(parent)
 
         self.gabor_mask_file: str | None = None
-        self.retinotopic_folder_file: str | None = None
+        self.retinotopic_mask_file: str | None = None
 
         self.select_gabor_mask = QPushButton("Select Gabor Mask File", self)
         self.select_gabor_mask.clicked.connect(self._open_gabor_mask_file)
@@ -189,7 +189,7 @@ class SelectFolderPrepareMask(QDialog):
             QMessageBox.critical(self, "Error", "Gabor Mask file not found. Please select a valid file.")
             return
 
-        if not self.retinotopic_folder_file or not os.path.exists(self.retinotopic_folder_file):
+        if not self.retinotopic_mask_file or not os.path.exists(self.retinotopic_mask_file):
             QMessageBox.critical(self, "Error", "Retinotopic Map file not found. Please select a valid file.")
             return
 
@@ -201,10 +201,9 @@ class SelectFolderPrepareMask(QDialog):
             self.gabor_mask_file = file_path
 
     def _open_retinotopic_map_folder(self):
-        folder_path = QFileDialog.getExistingDirectory(self, "Select Retinotopic Map Folder", "")
-
-        if folder_path:
-            self.retinotopic_folder_file = folder_path
+        file_path, _ = QFileDialog.getOpenFileName(self, "Select Gabor Mask File", "", "NumPy Files (*.png)")
+        if file_path:
+            self.retinotopic_mask_file = file_path
 
     def get_selected_files(self):
-        return self.gabor_mask_file, self.retinotopic_folder_file
+        return self.gabor_mask_file, self.retinotopic_mask_file
