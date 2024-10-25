@@ -1,5 +1,5 @@
 import os
-
+from pathlib import PurePath
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QWidget, QGridLayout, QLabel
 from PyQt6.QtGui import QImage, QPixmap, QColor
@@ -12,12 +12,12 @@ class PrepareMask(QWidget):
 
     def prepare_mask(self, gabor_mask_path, retinotopic_mask_path):
 
-        self.retino_img = QImage(os.path.join(retinotopic_mask_path, 'save_directory', 'retinotopy_mask.png'))
+        self.retino_img = QImage(os.path.join(retinotopic_mask_path))
         self.gabor_img = QImage(gabor_mask_path)
         self.overlay_img = self._overlay_images(
             retinotopic_image=self.retino_img.copy(),
             gabor_image=self.gabor_img.copy(),
-            save_directory=retinotopic_mask_path
+            save_directory=PurePath(retinotopic_mask_path).parent
         )
 
         retino_pixmap = QPixmap.fromImage(self.retino_img)
@@ -59,5 +59,5 @@ class PrepareMask(QWidget):
             for y in range(gabor_image.height()):
                 if QColor(gabor_image.pixel(x, y)) == QColor(Qt.GlobalColor.black):
                     retinotopic_image.setPixelColor(x, y, QColor(Qt.GlobalColor.black))
-        retinotopic_image.save(os.path.join(save_directory, r'overlay_mask.png'))
+        retinotopic_image.save(os.path.join(save_directory, 'overlay_mask.png'), 'PNG')
         return retinotopic_image
