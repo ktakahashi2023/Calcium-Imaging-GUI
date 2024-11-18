@@ -1,14 +1,13 @@
 import os
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QMainWindow
-
+from PyQt6.QtWidgets import QWidget, QVBoxLayout
 from .bottom_utils import BottomUtils
 from .painter import MaskPainter
 from .top_utils import TopUtils
 from gui.constants import mask_curator_constants
 
 
-class MaskCurator(QMainWindow):
+class MaskCurator(QWidget):
+
     def __init__(self, video_frame_colormap: any, retinotopy_or_gabor: str, save_directory: str):
         super().__init__()
         self.setWindowTitle("Mask Curator")
@@ -31,8 +30,15 @@ class MaskCurator(QMainWindow):
         )
 
         bottom_toolbar = BottomUtils(painter=self.painter)
-        self.addToolBar(Qt.ToolBarArea.BottomToolBarArea, bottom_toolbar)
         top_toolbar = TopUtils(painter=self.painter)
-        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, top_toolbar)
 
-        self.setCentralWidget(self.painter)
+        layout = QVBoxLayout()
+        layout.addWidget(top_toolbar)
+        layout.addWidget(self.painter)
+        layout.addWidget(bottom_toolbar)
+
+        self.setLayout(layout)
+
+    def closeEvent(self, event):
+        self.deleteLater()
+        event.accept()

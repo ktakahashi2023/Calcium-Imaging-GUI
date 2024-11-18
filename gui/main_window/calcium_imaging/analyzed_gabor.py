@@ -1,15 +1,14 @@
 import os
 
 import numpy as np
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QMouseEvent, QImage
+from PyQt6.QtCore import Qt, QEventLoop
+from PyQt6.QtGui import QMouseEvent
 from PyQt6.QtWidgets import (
     QWidget,
     QGridLayout,
     QSplitter,
     QPushButton,
     QDockWidget,
-    QMenu,
     QSlider,
     QLabel,
     QDialog,
@@ -20,7 +19,6 @@ from PyQt6.QtWidgets import (
 from .utils.top_dock_widget import TopDockWidget
 from .utils.video_data_manager.players import ColorMapPlayer
 from .utils.mask_curator import MaskCurator
-# from .intensity_analyzer import IntensityAnalyzer
 from .utils.video_data_manager import VideoDataManager
 
 from gui.analyses import CalciumImaging
@@ -97,7 +95,6 @@ class AnalyzedGaborWidget(QWidget):
 
         self.playback_controls = PlaybackControlsWidget(
             video_duration=self.video.stack.duration,
-            speed_menu_button=self.video.speed_menu,
         )
 
         self.top_dock_widget = TopDockWidget()
@@ -160,6 +157,7 @@ class AnalyzedGaborWidget(QWidget):
                 save_directory=self.save_directory
             )
             self.mask_curator_window.show()
+
         except IndexError:  # tuple index out of range, generally risen when the chosen frame has no activation
             # regions that were detected automatically
             QMessageBox.critical(
@@ -262,8 +260,7 @@ class MenuButton(QPushButton):
 class PlaybackControlsWidget(QDockWidget):
     def __init__(
             self,
-            video_duration:  int,
-            speed_menu_button: QMenu
+            video_duration:  int
     ):
         super().__init__("Playback Controls")
 
@@ -292,9 +289,6 @@ class PlaybackControlsWidget(QDockWidget):
             get_icon_from_resources('gui.icons', 'intensity_icon.png')
         )
         self.intensity_analysis_button.setText("Intensity Analysis")
-
-        # self.select_speed_button = MenuButton(self, menu=speed_menu_button)
-        # not working and generally unused, removed
 
         self.timer_label = QLabel("00:00:000")
 

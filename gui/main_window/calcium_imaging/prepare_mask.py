@@ -19,6 +19,10 @@ class PrepareMask(QWidget):
             gabor_image=self.gabor_img.copy(),
             save_directory=retinotopic_mask_path
         )
+        self.binary_img = self._generate_binary_images(
+            overlaid_image=self.overlay_img,
+            save_directory=retinotopic_mask_path
+        )
 
         retino_pixmap = QPixmap.fromImage(self.retino_img)
         gabor_pixmap = QPixmap.fromImage(self.gabor_img)
@@ -54,10 +58,25 @@ class PrepareMask(QWidget):
         self.setLayout(layout)
 
     @staticmethod
-    def _overlay_images(retinotopic_image: QImage, gabor_image: QImage, save_directory):
+    def _overlay_images(retinotopic_image: QImage, gabor_image: QImage, save_directory: str):
         for x in range(gabor_image.width()):
             for y in range(gabor_image.height()):
                 if QColor(gabor_image.pixel(x, y)) == QColor(Qt.GlobalColor.black):
                     retinotopic_image.setPixelColor(x, y, QColor(Qt.GlobalColor.black))
         retinotopic_image.save(os.path.join(save_directory, r'overlay_mask.png'))
+
         return retinotopic_image
+
+    @staticmethod
+    def _generate_binary_images(overlaid_image:QImage, save_directory: str):
+
+        for x in range(overlaid_image.width()):
+            for y in range(overlaid_image.height()):
+                if QColor(overlaid_image.pixel(x, y)) == QColor(Qt.GlobalColor.black):
+                    overlaid_image.setPixelColor(x, y, QColor(Qt.GlobalColor.black))
+                else:
+                    overlaid_image.setPixelColor(x, y, QColor(Qt.GlobalColor.white))
+
+        overlaid_image.save(os.path.join(save_directory, r'binary_mask.png'))
+
+        return overlaid_image

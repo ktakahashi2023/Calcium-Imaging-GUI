@@ -33,6 +33,7 @@ class BottomUtils(QToolBar):
         self.eraser_button.setIcon(
             get_icon_from_resources('gui.icons', 'eraser_icon.png')
         )
+
         self.pen_size_slider = QSlider(Qt.Orientation.Horizontal)
         self.pen_size_slider.setMinimum(mask_curator_constants.PEN_SIZE_MIN)
         self.pen_size_slider.setMaximum(mask_curator_constants.PEN_SIZE_MAX)
