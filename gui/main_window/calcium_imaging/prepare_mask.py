@@ -17,11 +17,11 @@ class PrepareMask(QWidget):
         self.overlay_img = self._overlay_images(
             retinotopic_image=self.retino_img.copy(),
             gabor_image=self.gabor_img.copy(),
-            save_directory=retinotopic_mask_path
+            save_directory=os.path.dirname(retinotopic_mask_path)
         )
         self.binary_img = self._generate_binary_images(
             overlaid_image=self.overlay_img.copy(),
-            save_directory=retinotopic_mask_path
+            save_directory=os.path.dirname(retinotopic_mask_path)
         )
 
         retino_pixmap = QPixmap.fromImage(self.retino_img)
