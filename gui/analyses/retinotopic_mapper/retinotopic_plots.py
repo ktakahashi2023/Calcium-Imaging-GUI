@@ -47,11 +47,18 @@ class RetinotopicPlots:
 
     def plot_sign_map(self):
 
-        fig, ax = plt.subplots(1, 1)
-        im = ax.imshow(self.sign_map, cmap="jet", vmin=-1, vmax=1)
+        sign_map = self.sign_map
+
+        fig, ax = plt.subplots(
+            nrows=1,
+            ncols=1,
+            figsize=(sign_map.shape[1] / 100, sign_map.shape[0] / 100),
+            dpi=100
+        )
+
+        ax.imshow(sign_map, cmap="jet", vmin=-1, vmax=1)
 
         ax.axis('off')
-
         ax.spines['top'].set_visible(False)
         ax.spines['right'].set_visible(False)
         ax.spines['bottom'].set_visible(False)
@@ -59,8 +66,10 @@ class RetinotopicPlots:
 
         fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
 
-        fig.savefig(os.path.join(self.directories['save_directory'], 'sign_map.jpg'))
-        fig.show(False)
+        save_path = os.path.join(self.directories['save_directory'], 'sign_map.jpg')
+        fig.savefig(save_path, dpi=100, bbox_inches='tight', pad_inches=0)
+
+        plt.close(fig)
 
         return None
 
