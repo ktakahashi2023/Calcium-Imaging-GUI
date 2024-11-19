@@ -190,13 +190,7 @@ class AnalyzedRetinotopyWidget(QWidget):
         )
 
     def open_mask_curator(self):
-
-        self.counter_for_debugging += 1
-
         sign_map = QImage(os.path.join(self.save_directory, 'sign_map.jpg'))
-
-        if self.counter_for_debugging > 1:
-            breakpoint()
 
         try:
             self.mask_curator_window = MaskCurator(
