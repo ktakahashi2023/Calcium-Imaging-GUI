@@ -6,8 +6,8 @@ import cv2
 from flatbuffers.builder import np
 import os
 from PyQt6.QtCore import Qt, QRect, QPoint
-from PyQt6.QtGui import QImage, QPainter, QPen, QBrush, QPixmap, QPolygon
-from PyQt6.QtWidgets import QWidget, QFileDialog
+from PyQt6.QtGui import QImage, QPainter, QPen, QBrush, QPixmap, QPolygon, QColor
+from PyQt6.QtWidgets import QWidget, QFileDialog, QProgressDialog
 
 
 class MaskPainter(QWidget):
@@ -135,6 +135,7 @@ class MaskPainter(QWidget):
     def save_image(self, file_format):
         file_name = QFileDialog.getSaveFileName(
             self, "Save Image", "", f"{file_format} files (*.{file_format})")[0]
+
         self.background.save(file_name, file_format)
 
     def paintEvent(self, event):
@@ -206,6 +207,9 @@ class MaskPainter(QWidget):
 
         self.background.save(mask_save_name, 'png')
 
+        binarized = self._binarized_mask_generator(self.background.copy())
+        binarized.save(f'{mask_save_name}_binarized', 'png')
+
     def _draw_mask_outline(self, contours, painter):
         for i in range(len(contours) - 1):
             start_point = QPoint(contours[i][0], contours[i][1])
@@ -257,4 +261,16 @@ class MaskPainter(QWidget):
             image = video_frame
         else:
             raise NotImplementedError(f"video_frame type {type(video_frame)} not supported")
+        return image
+
+    @staticmethod
+    def _binarized_mask_generator(image: QImage):
+
+        for x in range(image.width()):
+            for y in range(image.height()):
+                if QColor(image.pixel(x, y)) == QColor(Qt.GlobalColor.black):
+                    image.setPixelColor(x, y, QColor(Qt.GlobalColor.black))
+                else:
+                    image.setPixelColor(x, y, QColor(Qt.GlobalColor.white))
+
         return image
