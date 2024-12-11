@@ -7,7 +7,7 @@ from flatbuffers.builder import np
 import os
 from PyQt6.QtCore import Qt, QRect, QPoint
 from PyQt6.QtGui import QImage, QPainter, QPen, QBrush, QPixmap, QPolygon, QColor
-from PyQt6.QtWidgets import QWidget, QFileDialog, QProgressDialog
+from PyQt6.QtWidgets import QWidget, QFileDialog, QProgressDialog, QMessageBox
 
 
 class MaskPainter(QWidget):
@@ -45,6 +45,8 @@ class MaskPainter(QWidget):
         self.eraser_mode = False
 
         self.drawing: bool = False
+
+        self.generate_mask_button_clicked: bool = False
 
         self.invert_color_mask = invert_color_mask
 
@@ -193,22 +195,33 @@ class MaskPainter(QWidget):
                     else:
                         self.background.setPixelColor(x, y, self.mask_color)
 
+        self.generate_mask_button_clicked: bool = True
+
         self.update()
 
     def accept_mask(self):
 
-        mask_save_name = self.mask_save_name
-
-        if os.path.exists(mask_save_name):
-            current_time = datetime.now().strftime("%Y%m%d_%H%M%S")
-            mask_save_name = os.path.join(PurePath(mask_save_name).parent, f"{PurePath(mask_save_name).stem}_{current_time}.png")
+        if not self.generate_mask_button_clicked:
+            msg = QMessageBox()
+            msg.setIcon(QMessageBox.Icon.Warning)
+            msg.setText("The 'Generate Mask' button was not clicked \n If you desire the outline to the mask only, use the save function at the top-left of the window.")
+            msg.setWindowTitle("Action Required")
+            msg.exec()
         else:
-            pass
+            mask_save_name = self.mask_save_name
 
-        self.background.save(mask_save_name, 'png')
+            if os.path.exists(mask_save_name):
+                current_time = datetime.now().strftime("%Y%m%d_%H%M%S")
+                mask_save_name = os.path.join(PurePath(mask_save_name).parent, f"{PurePath(mask_save_name).stem}_{current_time}.png")
+            else:
+                pass
 
-        binarized = self._binarized_mask_generator(self.background.copy())
-        binarized.save(f'{mask_save_name}_binarized', 'png')
+            self.background.save(mask_save_name, 'png')
+
+            binarized_name = mask_save_name.replace(r'.png', '')
+            binarized = self._binarized_mask_generator(self.background.copy())
+            binarized.save(f'{binarized_name}_binarized.png', 'png')
+            self.generate_mask_button_clicked: bool = False
 
     def _draw_mask_outline(self, contours, painter):
         for i in range(len(contours) - 1):
