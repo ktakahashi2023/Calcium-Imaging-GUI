@@ -1,7 +1,5 @@
-import os
-
 import numpy as np
-from PyQt6.QtCore import Qt, QEventLoop
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QMouseEvent
 from PyQt6.QtWidgets import (
     QWidget,
@@ -94,7 +92,7 @@ class AnalyzedGaborWidget(QWidget):
         self.window = self.create_window()
 
         self.playback_controls = PlaybackControlsWidget(
-            video_duration=self.video.stack.duration,
+            video_duration=self.video.stack.dur,
         )
 
         self.top_dock_widget = TopDockWidget()

@@ -116,11 +116,17 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
             self.retinotopic_stimulus.setPlaybackRate(speed)
 
     def play(self):
-        self.stack.play()
 
-        self.watershed.play()
         if self.retinotopic_stimulus is not None:
             self.retinotopic_stimulus.play()
+            self.stack.play()
+            self.watershed.play()
+        else:
+            self.stack.play()
+            self.watershed.play()
+        # redundant to avoid minimal but yet significant delay
+        # associated with the evaluation of the if-statement which
+        # caused a visible offset at visualization
 
         current_frame = self.calculate_current_frame()
         if current_frame < len(self.frame_status):

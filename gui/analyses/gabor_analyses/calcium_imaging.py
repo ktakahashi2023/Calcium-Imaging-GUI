@@ -1,11 +1,29 @@
 import os
 
-import wfield
 import numpy as np
 import numpy.typing as npt
 
 from .. import mixins
 from ..parameters import AcquisitionParameters, AnalysisParameters
+
+
+def read_imager_analog(fname):
+    """
+    credits to wfield package, function isolated from
+    wfield package and not imported for compatibility
+    """
+    from struct import unpack
+    with open(fname,'rb') as fd:
+        tstamp = unpack("d", fd.read(8))[0]
+        onset = unpack("d", fd.read(8))[0]
+        nchannels = int(unpack("<d", fd.read(8))[0])
+        nsamples = unpack("<d", fd.read(8))[0]
+        dat = np.fromfile(fd,dtype='uint16')
+        dat = dat.reshape((-1,nchannels)).T
+    return dat,dict(baseline=tstamp,
+                    onset=onset,
+                    nchannels=nchannels,
+                    nsamples=nsamples)
 
 
 class CalciumImagingMeta(type):
@@ -134,54 +152,6 @@ class CalciumImaging(
             smoothing_radius=smoothing_radius
         )
 
-    def process_stack(self):
-        paths = list(self._get_filepaths(self.directories.get('mixed')))
-        paths = paths[:-1]
-
-        results = []
-        stimon_info = []
-
-        for i, path in enumerate(paths):
-            print(path)
-            result, info_loop = self._process_calcium_imaging_data(
-                path,
-                self.acquisition_parameters,
-                self.analysis_parameters,
-                return_stimon_info=True
-            )
-            results.append(result)
-            stimon_info.append(info_loop)
-            del info_loop
-
-        self.stack_time_aligned, self.grand_average_stack = self._time_align_stack(results, min_dur_trimming=None)
-
-        self.export_npy_movie(suppress_open_window=True)
-        self.export_avi_movie(
-            suppress_open_window=True,
-            camera_sampling_rate=self.acquisition_parameters.camera_sampling_rate
-        )
-
-        self._export_avi_movie(
-            to_save=self.stack_watershed_segmented,
-            path=os.path.join(self.directories['save_directory'], f"watershed_active_region.avi"),
-            camera_sampling_rate=self.acquisition_parameters.camera_sampling_rate
-        )
-
-        # handle stimon info
-        nframes = self.stack_time_aligned.shape[0]
-        stimon_info = list(map(lambda x: x[:nframes], stimon_info))
-
-        stimon_info = np.stack(stimon_info, axis=0)
-        stimon_info = np.mean(stimon_info, axis=0)
-        stimon_info = np.ceil(stimon_info).astype(np.uint8)
-
-        np.save(
-            os.path.join(self.directories['save_directory'], f"stimon_info.npy"),
-            stimon_info
-        )
-
-        return self.stack_time_aligned
-
     def process_stack_gui(self, process_stack_callback: callable):
         paths: list = list(self._get_filepaths(self.directories.get('mixed')))
         paths = paths[:-1]
@@ -204,11 +174,14 @@ class CalciumImaging(
             stimon_info.append(info_loop)
             del info_loop
 
+            print(f'Analyzing {i}/{len(paths)}')
+
             if not process_stack_callback(i + 1, total_files):
                 break
 
         count: int = i
 
+        print('Running time-align stack')
         self.stack_time_aligned, self.grand_average_stack, _ = self._time_align_stack(
             results,
             min_dur_trimming=None
@@ -217,11 +190,12 @@ class CalciumImaging(
         process_stack_callback(count, total_files)
 
         del results
-
+        print('Exporting NPY movie')
         self.export_npy_movie(suppress_open_window=True)
         count += 1  # second non-loop for callback
         process_stack_callback(count, total_files)
 
+        print('Exporting AVI movie')
         self.export_avi_movie(
             suppress_open_window=True,
             camera_sampling_rate=self.acquisition_parameters.camera_sampling_rate
@@ -229,6 +203,7 @@ class CalciumImaging(
         count += 1  # third non-loop for callback
         process_stack_callback(count, total_files)
 
+        print('Exporting AVI watershed movie')
         self._export_avi_movie(
             to_save=self.stack_watershed_segmented,
             path=os.path.join(self.directories['save_directory'], f"watershed_active_region.avi"),
@@ -309,7 +284,7 @@ class CalciumImaging(
         analog_info: dict[str, any]
         blue_only: bool
         analog_data, analog_info, blue_only = self._load_analog_files(
-            analog_file=wfield.read_imager_analog(analog_file),
+            analog_file=read_imager_analog(analog_file),
             stimulus_line=experiment_parameters.stimulus_line,
             blue_line=experiment_parameters.blue_line,
             violet_line=experiment_parameters.violet_line,
@@ -386,6 +361,7 @@ class CalciumImaging(
             return image_output
 
     @staticmethod
+
     def _time_align_stack(stack: list, min_dur_trimming: np.int32 | None = None):
         """
         Aligns and processes a stack of trials for time synchronization.
