@@ -1,3 +1,4 @@
+import ast
 import os
 
 import numpy as np
@@ -25,7 +26,8 @@ from .utils.video_data_manager.to_video_manager import ToVideoManager
 from ...defaults.defaults_dialog import DefaultsDialog
 
 from ...icons import get_icon_from_resources
-from ...constants import video_player_constants
+
+from .utils.progress_dialog import AnalysisProgressDialog
 
 
 class PlaybackControlsWidget(QDockWidget):
@@ -99,11 +101,22 @@ class AnalyzedRetinotopyWidget(QWidget):
 
     def init_visualization(self, stack_time_aligned: any):
 
+        progress_dialog = AnalysisProgressDialog(
+            self,
+            window_title='Analyzed Retinotopy',
+            bar_title='Opening retinotopy session'
+        )
+        current_step = 0
+        total_steps = 7
+
         to_video, frame_status_file, folder_name = self.video_manager.to_video_manager(
             stack_time_aligned,
             RetinotopicMapper,
             self
         )
+
+        current_step += 1
+        progress_dialog.update_progress(current_step=current_step, total_steps=total_steps)
 
         self.save_directory: str = to_video
 
@@ -112,6 +125,9 @@ class AnalyzedRetinotopyWidget(QWidget):
             frame_status_file=frame_status_file,
             retinotopic_stimulus=os.path.join(to_video, 'retinotopic_stimulus.avi')
         )
+
+        current_step += 1
+        progress_dialog.update_progress(current_step=current_step, total_steps=total_steps)
 
         defaults = DefaultsDialog(parent=self, gabor_or_retinotopy='retinotopy')
 
@@ -125,7 +141,13 @@ class AnalyzedRetinotopyWidget(QWidget):
                 'max_threshold': defaults['COLORMAP_RANGE_MAX']
         }
 
+        current_step += 1
+        progress_dialog.update_progress(current_step=current_step, total_steps=total_steps)
+
         color_map_video = self.video.change_color_map(color_map_info)
+
+        current_step += 1
+        progress_dialog.update_progress(current_step=current_step, total_steps=total_steps)
 
         self.color_map_player = ColorMapPlayer(
             color_map_video,
@@ -134,9 +156,12 @@ class AnalyzedRetinotopyWidget(QWidget):
             f"Colormap Parula, min: {defaults['COLORMAP_RANGE_MIN']}, max: {defaults['COLORMAP_RANGE_MAX']}"
         )
 
+        current_step += 1
+        progress_dialog.update_progress(current_step=current_step, total_steps=total_steps)
+
         self.window: QWidget = self.create_window()
 
-        self.playback_controls: QWidget = PlaybackControlsWidget(video_duration=self.video.stack.duration)
+        self.playback_controls: QWidget = PlaybackControlsWidget(video_duration=self.video.stack.dur)
 
         self.playback_controls.slider.sliderMoved.connect(self.video.set_video_position)
         self.video.stack.positionChanged.connect(self.playback_controls.slider.setValue)
@@ -151,12 +176,20 @@ class AnalyzedRetinotopyWidget(QWidget):
         self.video.timer.timeout.connect(self.update_timer_widgets)
         self.video.timer.start(1)
 
+        current_step += 1
+        progress_dialog.update_progress(current_step=current_step, total_steps=total_steps)
+
         self.playback_controls.dimensions_label.setText(
             f"Width x Height:\n{self.video.stack.width}x{self.video.stack.height}"
         )
         self.playback_controls.folder_name_label.setText(
             f"File:\n{folder_name}"
         )
+
+        current_step += 1
+        progress_dialog.update_progress(current_step=current_step, total_steps=total_steps)
+
+        progress_dialog.close()
 
     def create_window(self) -> QWidget:
         window = QWidget()
@@ -171,13 +204,13 @@ class AnalyzedRetinotopyWidget(QWidget):
 
         right_splitter = QSplitter(Qt.Orientation.Vertical)
         right_splitter.addWidget(self.video.retinotopic_stimulus.video_widget)
-        right_splitter.addWidget(self.video.watershed.video_widget)
+        # right_splitter.addWidget(self.video.watershed.video_widget)
         main_splitter.addWidget(right_splitter)
 
         layout.addWidget(main_splitter, 0, 0, 1, 2)
 
-        layout.setColumnStretch(0, video_player_constants.STACK_WATERSHED_RATIO)
-        layout.setColumnStretch(1, 1)
+        layout.setColumnStretch(0, 1)
+        # layout.setColumnStretch(1, 1)
 
         window.setLayout(layout)
         return window
@@ -206,3 +239,26 @@ class AnalyzedRetinotopyWidget(QWidget):
                         "Error",
                         "The chosen frame has not any activations detected. Please choose another one."
                     )
+
+    @staticmethod
+    def _prepare_stim_gen(path_exp: str, path_dirs: str) -> tuple[dict, dict]:
+        def convert(value):
+            try:
+                if isinstance(value, str) and (value.startswith('{') or value.startswith('[')):
+                    return ast.literal_eval(value)
+                else:
+                    return value
+            except (ValueError, SyntaxError):
+                return value
+        pars = pd.read_csv(path_exp).transpose()
+        pars = pars.to_dict()[0]
+
+        dirs = pd.read_csv(path_dirs)
+
+        for column in dirs.columns:
+            dirs[column] = dirs[column].apply(convert)
+
+        dirs = dirs.transpose()
+        dirs = dirs.to_dict()[0]
+        
+        return pars, dirs

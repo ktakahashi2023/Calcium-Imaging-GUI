@@ -45,8 +45,6 @@ class ArcIntrepidImaging(QMainWindow):
 
         self.setWindowTitle("ARC-INTREPID Imaging")
 
-        self.showMaximized()
-
         self.init_gui()
 
     def init_gui(self):
@@ -122,6 +120,7 @@ class ArcIntrepidImaging(QMainWindow):
 
     def open_analyzed_gabor(self):
         try:
+            self.showMaximized()
             self.analyzed_gabor_widget.init_visualization(
                 stack_time_aligned=self.gabor_analyses_data
             )
@@ -139,6 +138,7 @@ class ArcIntrepidImaging(QMainWindow):
 
     def open_analyzed_retinotopy(self):
         try:
+            self.showMaximized()
             self.analyzed_retinotopy_widget.init_visualization(
                 stack_time_aligned=self.retinotopic_analyses_data,
             )

@@ -11,6 +11,7 @@ class GaborMapping(QWidget):
         self.setObjectName("GaborMappingWidget")
 
     def start_analyses(self, experiment_directory: str, experiment_parameters: dict):
+
         gabor_mapping = CalciumImaging(
             experiment_directory=experiment_directory,
             stimulus_line=experiment_parameters['STIMULUS_LINE'],

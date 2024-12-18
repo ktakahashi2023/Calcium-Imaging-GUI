@@ -68,7 +68,6 @@ def correct_visual_stimulus_voltage(
     longest among them. The minimum duration of a valid stimulus is set to 2 milliseconds.
     """
 
-    # Convert analog input to a binary representation of stimulus presence
     stimulus: npt.NDArray[np.int32] = (analog_in != 0).astype(np.int32)
     diff_stimulus: npt.NDArray[np.int32] = np.diff(stimulus)
 
@@ -80,10 +79,8 @@ def correct_visual_stimulus_voltage(
     if stimulus[-1] == 1:
         end_indices = np.append(end_indices, len(stimulus))
 
-    # Combine start and end indices into a single array for vectorized operations
     sequences: npt.NDArray[np.int32] = np.vstack((start_indices, end_indices)).T
 
-    # Calculate durations and filter sequences
     durations: npt.NDArray[np.int32] = sequences[:, 1] - sequences[:, 0]
     min_duration: int = int(0.002 * analog_sampling_rate)
     valid_sequences: npt.NDArray[np.int32] = sequences[durations > min_duration]
@@ -91,7 +88,6 @@ def correct_visual_stimulus_voltage(
     if len(valid_sequences) == 0:
         raise AnalogStimuliLengthError
 
-    # Find the longest sequence
     longest_sequence: npt.NDArray[np.int32] = valid_sequences[np.argmax(durations[durations > min_duration])]
 
     stimulus_clean: npt.NDArray[np.bool_] = np.zeros(analog_in.shape, dtype=np.bool_)
@@ -288,7 +284,7 @@ class ImportMixin:
             'frames_samples': im_size[-1]
         }
 
-        metadata['frame_time']: npt.NDArray = metadata['frame_time'].flatten() * 86400000  # Conversion from Unix time
+        metadata['frame_time']: npt.NDArray = metadata['frame_time'].flatten() * 86400000  # conversion from Unix time
 
         if metadata['prestim_samples'] + metadata['poststim_samples'] == metadata['im_size']['frames_samples']:
             pass
