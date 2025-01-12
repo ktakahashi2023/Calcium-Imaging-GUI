@@ -276,11 +276,9 @@ class ImportMixin:
         for key in metadata_in.keys():
             metadata[new_keys[key]] = metadata_in[key]
 
-        # Convert 'prestim_samples' and 'poststim_samples' from arrays to integers for easier usage
         metadata['prestim_samples']: np.int32 = np.int32(metadata['prestim_samples'].flatten()[0])
         metadata['poststim_samples']: np.int32 = np.int32(metadata['poststim_samples'].flatten()[0])
 
-        # Unpack 'im_size' into a dictionary for better organization
         im_size: npt.NDArray[np.int_] = metadata['im_size'].flatten()
         metadata['im_size'] = {
             'height': im_size[0],

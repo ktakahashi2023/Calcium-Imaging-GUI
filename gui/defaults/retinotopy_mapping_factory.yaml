@@ -13,7 +13,9 @@ ANALOG_SAMPLING_RATE:
   numeric: TRUE
   double: FALSE
   prefix: Analog sampling rate (Hz)
-  range: null
+  range:
+    - 0
+    - 10000
   decimals: null
 
 STIMULUS_LINE:

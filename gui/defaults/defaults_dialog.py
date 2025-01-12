@@ -51,12 +51,12 @@ class DefaultsDialog(QDialog):
             else:
                 box = QSpinBox()
 
+            if attr['range'] is not None:
+                box.setRange(*attr['range'])
+
             box.setValue(attr['default'])
 
             box.setPrefix(f"{attr['prefix']}:  ")
-
-            if attr['range'] is not None:
-                box.setRange(*attr['range'])
 
             if attr['decimals'] is not None:
                 box.setDecimals(attr['decimals'])
