@@ -19,7 +19,8 @@ class ToVideoManager(QWidget):
             self,
             object_to_check: object,
             analysis_parent: object,
-            qt_parent: QWidget
+            qt_parent: QWidget,
+            overrun_check: bool
     ) -> tuple[str, str, str]:
         if isinstance(object_to_check, analysis_parent):
             to_video = object_to_check.directories['save_directory']
@@ -38,6 +39,16 @@ class ToVideoManager(QWidget):
                 "stimon_info.npy"
             )
             return to_video, frame_status_file, folder_name
+        elif isinstance(object_to_check, str) and overrun_check:
+            to_video = object_to_check
+            save_directory = Path(to_video)
+            folder_name = save_directory.parents[0].name
+            frame_status_file = os.path.join(
+                save_directory,
+                "stimon_info.npy"
+            )
+            return to_video, frame_status_file, folder_name
+
         else:
             folder = QFileDialog.getExistingDirectory(qt_parent, "Select Calcium Imaging Directory")
             if folder:

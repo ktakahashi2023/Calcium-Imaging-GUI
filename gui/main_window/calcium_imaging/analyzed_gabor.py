@@ -1,8 +1,6 @@
-import os
-
 import numpy as np
-from PyQt6.QtCore import Qt, QEventLoop
-from PyQt6.QtGui import QMouseEvent
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QMouseEvent, QImage
 from PyQt6.QtWidgets import (
     QWidget,
     QGridLayout,
@@ -13,7 +11,6 @@ from PyQt6.QtWidgets import (
     QLabel,
     QDialog,
     QSpinBox,
-    QMessageBox
 )
 
 from .utils.top_dock_widget import TopDockWidget
@@ -68,19 +65,21 @@ class AnalyzedGaborWidget(QWidget):
     window: QWidget
     playback_controls: QDockWidget
     mask_curator_window: MaskCurator
+    open_mask_curator_signal = pyqtSignal(QImage, str, str)
 
     def __init__(self):
         super().__init__()
         self.setObjectName('Mask Curator')
         self.video_manager = ToVideoManager()
 
-    def init_visualization(self, stack_time_aligned: any):  # nb: kept different from constructor
+    def init_visualization(self, stack_time_aligned: any, overrun_check=False):  # nb: kept different from constructor
         # for qt requirements
 
         to_video, frame_status_file, folder_name = self.video_manager.to_video_manager(
             stack_time_aligned,
             CalciumImaging,
-            self
+            self,
+            overrun_check=overrun_check
         )
 
         self.save_directory = to_video
@@ -150,21 +149,7 @@ class AnalyzedGaborWidget(QWidget):
 
         video_frame_colormap = self._prepare_frame_colormap()
 
-        try:
-            self.mask_curator_window = MaskCurator(
-                video_frame_colormap=video_frame_colormap,
-                retinotopy_or_gabor='gabor',
-                save_directory=self.save_directory
-            )
-            self.mask_curator_window.show()
-
-        except IndexError:  # tuple index out of range, generally risen when the chosen frame has no activation
-            # regions that were detected automatically
-            QMessageBox.critical(
-                        self,
-                        "Error",
-                        "The chosen frame has not any activations detected. Please choose another one."
-                    )
+        self.open_mask_curator_signal.emit(video_frame_colormap, 'gabor', 'save_directory')
 
     def open_intensity_analyzer(self):
         pass

@@ -1,7 +1,7 @@
 import os
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QIcon
+from PyQt6.QtGui import QIcon, QImage
 from PyQt6.QtWidgets import QMainWindow, QDialog, QMessageBox, QToolBar, QDockWidget
 
 from .main_window import (
@@ -15,6 +15,7 @@ from .main_window import (
     RetinotopicMapping,
     VisualizationFileError
 )
+from .main_window.calcium_imaging.utils.mask_curator import MaskCurator
 from .menu_bar import MainWindowMenuBar
 
 
@@ -63,6 +64,7 @@ class ArcIntrepidImaging(QMainWindow):
 
         self.gabor_analyses_data: None = None
         self.retinotopic_analyses_data: None = None
+        self.analyzed_folder: None = None
 
         self.welcoming_central_widget.button_open_gabor_mapping.clicked.connect(
             self.open_gabor_mapping
@@ -122,9 +124,18 @@ class ArcIntrepidImaging(QMainWindow):
 
     def open_analyzed_gabor(self):
         try:
-            self.analyzed_gabor_widget.init_visualization(
-                stack_time_aligned=self.gabor_analyses_data
-            )
+            if self.analyzed_folder:
+                self.analyzed_gabor_widget.init_visualization(
+                    stack_time_aligned=self.analyzed_folder,
+                    overrun_check=True
+                )
+            else:
+                self.analyzed_gabor_widget.init_visualization(
+                    stack_time_aligned=self.gabor_analyses_data
+                )
+
+            self.analyzed_folder = self.analyzed_gabor_widget.save_directory
+
             self.setCentralWidget(self.analyzed_gabor_widget.window)
             self.addDockWidget(
                 Qt.DockWidgetArea.BottomDockWidgetArea,
@@ -134,19 +145,31 @@ class ArcIntrepidImaging(QMainWindow):
                 Qt.DockWidgetArea.TopDockWidgetArea,
                 self.analyzed_gabor_widget.top_dock_widget
             )
+            self.analyzed_gabor_widget.open_mask_curator_signal.connect(self.open_mask_curator)
         except VisualizationFileError:
             self.back_to_main()
 
     def open_analyzed_retinotopy(self):
         try:
-            self.analyzed_retinotopy_widget.init_visualization(
-                stack_time_aligned=self.retinotopic_analyses_data,
-            )
+            if self.analyzed_folder:
+                self.analyzed_retinotopy_widget.init_visualization(
+                    stack_time_aligned=self.analyzed_folder,
+                    overrun_check=True
+                )
+            else:
+                self.analyzed_retinotopy_widget.init_visualization(
+                    stack_time_aligned=self.retinotopic_analyses_data,
+                )
+
+            self.analyzed_folder = self.analyzed_retinotopy_widget.save_directory
+
             self.setCentralWidget(self.analyzed_retinotopy_widget.window)
             self.addDockWidget(
                 Qt.DockWidgetArea.BottomDockWidgetArea,
                 self.analyzed_retinotopy_widget.playback_controls
             )
+
+            self.analyzed_retinotopy_widget.open_mask_curator_signal.connect(self.open_mask_curator)
         except VisualizationFileError:
             self.back_to_main()
 
@@ -160,6 +183,54 @@ class ArcIntrepidImaging(QMainWindow):
             )
 
             self.setCentralWidget(self.prepare_mask_widget.window())
+
+    def open_mask_curator(self, video_frame_colormap: QImage, retinotopy_or_gabor: str, save_directory: str):
+
+        for dock in self.findChildren(QDockWidget):
+            self.removeDockWidget(dock)
+
+        self.retinotopy_or_gabor = retinotopy_or_gabor
+
+        self.mask_curator_window = MaskCurator(
+            video_frame_colormap=video_frame_colormap,
+            retinotopy_or_gabor=retinotopy_or_gabor,
+            save_directory=save_directory
+        )
+
+        self.mask_curator_window.top_utils.back_button.clicked.connect(self.back_from_mask_curator)
+        self.setCentralWidget(
+            self.mask_curator_window.painter
+        )
+
+        self.addDockWidget(
+            Qt.DockWidgetArea.TopDockWidgetArea,
+            self.mask_curator_window.top_utils
+        )
+
+        self.addDockWidget(
+            Qt.DockWidgetArea.BottomDockWidgetArea,
+            self.mask_curator_window.bottom_utils
+        )
+
+    def back_from_mask_curator(self):
+
+        retinotopy_or_gabor: str = self.retinotopy_or_gabor
+        del self.retinotopy_or_gabor
+
+        for dock in self.findChildren(QDockWidget):
+            self.removeDockWidget(dock)
+
+        match retinotopy_or_gabor:
+            case 'gabor':
+                del self.analyzed_gabor_widget
+                self.analyzed_gabor_widget = AnalyzedGaborWidget()
+                self.open_analyzed_gabor()
+            case 'retinotopy':
+                del self.analyzed_retinotopy_widget
+                self.analyzed_retinotopy_widget = AnalyzedRetinotopyWidget()
+                self.open_analyzed_retinotopy()
+            case _:
+                raise ValueError(f'retinotopy_or_gabor must be either gabor or retinotopy. Got {retinotopy_or_gabor}')
 
     def back_to_main(self):
         for toolbar in self.findChildren(QToolBar):

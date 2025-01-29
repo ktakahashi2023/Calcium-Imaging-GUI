@@ -1,25 +1,28 @@
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QAction
-from PyQt6.QtWidgets import QToolBar, QToolButton, QMenu, QColorDialog
+from PyQt6.QtWidgets import QToolButton, QMenu, QColorDialog, QDockWidget, QHBoxLayout, QWidget
 
 from gui.icons import get_icon_from_resources
 
 
-class TopUtils(QToolBar):
+class MaskCuratorTopUtils(QDockWidget):
     def __init__(self, painter):
-        super().__init__("UpperToolbar")
+        super().__init__()
         self.painter = painter
 
-        self.setMovable(False)
-        self.setFloatable(False)
+        self.back_button = QToolButton(self)
+        # self.back_button.setIcon(
+        #     get_icon_from_resources('gui.icons', '')
+        # )
+        self.back_button.setText("Back")
 
         save_action = QAction("Save", self)
 
-        save_button = QToolButton(self)
-        save_button.setDefaultAction(save_action)
+        self.save_button = QToolButton(self)
+        self.save_button.setDefaultAction(save_action)
 
-        save_button.setMenu(self._create_save_menu())
-        save_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.save_button.setMenu(self._create_save_menu())
+        self.save_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
 
         self.color_picker_mask_button = QToolButton(self)
         self.color_picker_mask_button.setIcon(
@@ -37,9 +40,14 @@ class TopUtils(QToolBar):
         self.color_picker_contour_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         self.color_picker_contour_button.clicked.connect(self.open_color_picker_contour)
 
-        self.addWidget(save_button)
-        self.addWidget(self.color_picker_mask_button)
-        self.addWidget(self.color_picker_contour_button)
+        window = QWidget()
+        layout = QHBoxLayout()
+        layout.addWidget(self.back_button)
+        layout.addWidget(self.save_button)
+        layout.addWidget(self.color_picker_mask_button)
+        layout.addWidget(self.color_picker_contour_button)
+        window.setLayout(layout)
+        self.setWidget(window)
 
     def _create_save_menu(self):
         save_menu = QMenu("Save")

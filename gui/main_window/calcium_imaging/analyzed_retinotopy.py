@@ -3,7 +3,7 @@ import os
 import numpy as np
 
 import pandas as pd
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QImage
 from PyQt6.QtWidgets import (
     QSplitter,
@@ -92,17 +92,18 @@ class AnalyzedRetinotopyWidget(QWidget):
     playback_controls: QDockWidget
     retinotopic_info: pd.DataFrame
     color_map_player: ColorMapPlayer
+    open_mask_curator_signal = pyqtSignal(QImage, str, str)
 
     def __init__(self):
         super().__init__()
         self.video_manager = ToVideoManager()
 
-    def init_visualization(self, stack_time_aligned: any):
-
+    def init_visualization(self, stack_time_aligned: any, overrun_check=False):
         to_video, frame_status_file, folder_name = self.video_manager.to_video_manager(
             stack_time_aligned,
             RetinotopicMapper,
-            self
+            self,
+            overrun_check=overrun_check
         )
 
         self.save_directory: str = to_video
@@ -192,17 +193,5 @@ class AnalyzedRetinotopyWidget(QWidget):
     def open_mask_curator(self):
         sign_map = QImage(os.path.join(self.save_directory, 'sign_map.jpg'))
 
-        try:
-            self.mask_curator_window = MaskCurator(
-                video_frame_colormap=sign_map,
-                retinotopy_or_gabor='retinotopy',
-                save_directory=self.save_directory
-            )
-            self.mask_curator_window.show()
-        except IndexError:  # tuple index out of range, generally risen when the chosen frame has no activation
-            # regions that were detected automatically
-            QMessageBox.critical(
-                        self,
-                        "Error",
-                        "The chosen frame has not any activations detected. Please choose another one."
-                    )
+        self.open_mask_curator_signal.emit(sign_map, 'retinotopy', self.save_directory)
+

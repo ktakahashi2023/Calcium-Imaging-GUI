@@ -1,8 +1,8 @@
 import os
 from PyQt6.QtWidgets import QWidget, QVBoxLayout
-from .bottom_utils import BottomUtils
+from .bottom_utils import MaskCuratorBottomUtils
 from .painter import MaskPainter
-from .top_utils import TopUtils
+from .top_utils import MaskCuratorTopUtils
 from gui.constants import mask_curator_constants
 
 
@@ -24,19 +24,17 @@ class MaskCurator(QWidget):
             invert_color_mask = True
 
         self.painter = MaskPainter(
+            parent=self,
             video_frame_colormap=video_frame_colormap,
             mask_save_name=mask_save_name,
             invert_color_mask=invert_color_mask
         )
 
-        bottom_toolbar = BottomUtils(painter=self.painter)
-        top_toolbar = TopUtils(painter=self.painter)
+        self.bottom_utils = MaskCuratorBottomUtils(parent=self, painter=self.painter)
+        self.top_utils = MaskCuratorTopUtils(painter=self.painter)
 
         layout = QVBoxLayout()
-        layout.addWidget(top_toolbar)
         layout.addWidget(self.painter)
-        layout.addWidget(bottom_toolbar)
-
         self.setLayout(layout)
 
     def closeEvent(self, event):

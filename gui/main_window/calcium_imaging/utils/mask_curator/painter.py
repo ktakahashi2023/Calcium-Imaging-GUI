@@ -7,17 +7,18 @@ from flatbuffers.builder import np
 import os
 from PyQt6.QtCore import Qt, QRect, QPoint
 from PyQt6.QtGui import QImage, QPainter, QPen, QBrush, QPixmap, QPolygon, QColor
-from PyQt6.QtWidgets import QWidget, QFileDialog, QProgressDialog
+from PyQt6.QtWidgets import QWidget, QFileDialog
 
 
 class MaskPainter(QWidget):
     def __init__(
             self,
+            parent,
             video_frame_colormap: QImage | None,
             mask_save_name: str,
             invert_color_mask:  bool
     ):
-        super().__init__()
+        super().__init__(parent)
 
         self.setObjectName("mask_painter")
 
@@ -175,6 +176,16 @@ class MaskPainter(QWidget):
 
         if not self.drawn_pixels_coord:
             return None
+
+        outline_save_name = PurePath(self.mask_save_name).parent.joinpath('outline_gabor_mask.png')
+
+        if os.path.exists(outline_save_name):
+            current_time = datetime.now().strftime("%Y%m%d_%H%M%S")
+            outline_save_name = os.path.join(PurePath(outline_save_name).parent, f"{PurePath(outline_save_name).stem}_{current_time}.png")
+        else:
+            pass
+
+        self.background.save(str(outline_save_name), 'png')
 
         polygon = QPolygon([QPoint(x, y) for x, y in self.drawn_pixels_coord])
 
