@@ -46,11 +46,11 @@ class StackTimeAlignedPlayer(QMediaPlayer, PlayersMixin):
 
         self.filename: str = filename
 
-        self.setSource(QUrl.fromLocalFile(filename))
-
         video_output_widget: QVideoWidget = QVideoWidget()
 
         self.setVideoOutput(video_output_widget)
+
+        self.setSource(QUrl.fromLocalFile(filename))
 
         self.video_widget: QWidget = QWidget()
 
@@ -60,8 +60,7 @@ class StackTimeAlignedPlayer(QMediaPlayer, PlayersMixin):
 
         self.setPlaybackRate(video_player_constants.PLAYBACKRATE)
 
-        self.frame_rate, self.duration, self.width, self.height = self._get_video_metadata(filename)
-
+        self.frame_rate, self.dur, self.width, self.height = self._get_video_metadata(filename)
 
 class SweepMapPlayer(QMediaPlayer, PlayersMixin):
 
@@ -84,6 +83,8 @@ class SweepMapPlayer(QMediaPlayer, PlayersMixin):
         )
 
         self.setPlaybackRate(video_player_constants.PLAYBACKRATE)
+
+        self.frame_rate, self.dur, self.width, self.height = self._get_video_metadata(filename)
 
 
 class WatershedPlayer(QMediaPlayer, PlayersMixin):

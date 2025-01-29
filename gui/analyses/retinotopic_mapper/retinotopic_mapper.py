@@ -2,7 +2,7 @@ import glob as glb
 import os
 import pickle
 
-import matplotlib.pyplot as plt
+import csv
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
@@ -125,6 +125,9 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots, 
 
             result = (path[0], path[1], cleaned_data.astype(np.float16), path[3], stim_info)
             results.append(result)
+
+            print(f'Analyzing {i} out of {len(path_stimuli)}')
+
             if not process_stack_callback(i + 1, total_files):
                 break
 
@@ -138,6 +141,8 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots, 
         min_ver_dur: np.int32  # minimal vertical duration
         # used for trimming the signals in the following for loop which calls self._process_by_direction
 
+        print('Running time alignment')
+
         stack_time_aligned_all, direction_dur, _stimon_info = self._time_align(stack)
         count += 1  # second non-loop for callback
         process_stack_callback(count, total_files)
@@ -146,6 +151,7 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots, 
         count += 1  # third non-loop callback
         process_stack_callback(count, total_files)
 
+        print('Computing phase magnitude')
         direction_order: list = []
         stimon_info: list = []
         stack_time_aligned: list = []
@@ -170,13 +176,16 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots, 
 
         np.save(os.path.join(self.directories['save_directory'], 'stimon_info.npy'), stimon_info)
 
+        print('Exporting NPY')
         self.export_npy_movie(suppress_open_window=True)
         count += 1  # ninth non-loop for callback
         process_stack_callback(count, total_files)
+        print('Exporting AVI')
         self.export_avi_movie(suppress_open_window=True)
         count += 1  # tenth non-loop for callback
         process_stack_callback(count, total_files)
 
+        print('Exporting AVI watershed')
         self._export_avi_movie(
             to_save=self.stack_watershed_segmented,
             path=os.path.join(self.directories['save_directory'], f"watershed_active_region.avi"),
@@ -184,18 +193,28 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots, 
         count += 1  # eleventh non-loop for callback
         process_stack_callback(count, total_files)
 
+        print('Generating sign map')
         self.sign_map = self._generate_sign_map(self.phase_map, phase_map_smoothing_factor)
         count += 1  # twelfth non-loop for callback
         process_stack_callback(count, total_files)
 
+        print('Plotting phase maps')
         self.plot_phase_maps()
         count += 1  # thirteenth non-loop for callback
         process_stack_callback(count, total_files)
+        print('Plotting sign maps')
         self.plot_sign_map()
         count += 1  # fourteenth non-loop for callback
         process_stack_callback(count, total_files)
 
-        return dict(order=direction_order, length=direction_dur, height=height, width=width)
+        direction = dict(order=direction_order, length=direction_dur, height=height, width=width)
+        print('Exporting Direction')
+        with open(os.path.join(self.directories['save_directory'], "direction.csv"), "w", newline="") as file:
+            writer = csv.writer(file)
+            writer.writerow(direction.keys())
+            writer.writerow(direction.values())
+
+        return direction
 
     @staticmethod
     def _compute_phase_magnitude_maps(

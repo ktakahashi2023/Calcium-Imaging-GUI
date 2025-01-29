@@ -9,8 +9,8 @@ import tifffile as tf
 import random
 import time
 import h5py
-from gui.main_window.calcium_imaging.utils.retinotopic_stimulus_generation.tools import image_analysis as ia
-from gui.main_window.calcium_imaging.utils.retinotopic_stimulus_generation.tools import file_tools as ft
+from . import image_analysis as ia
+from . import file_tools as ft
 
 
 def in_hull(p, hull):
