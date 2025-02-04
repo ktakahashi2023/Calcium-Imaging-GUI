@@ -29,6 +29,8 @@ class RetinotopicStimulusGeneration:
             downsample_rate,
             square_size,
             bar_short_edge,
+            baseline_duration,
+            camera_sampling_rate,
             directions,
     ):
 
@@ -49,6 +51,10 @@ class RetinotopicStimulusGeneration:
         for direction in directions:
             recoded_directions.append(self.code_per_direction[direction])
 
+        self.baseline_duration = baseline_duration/2 # (dual channel recording, thus divided by 2. in the final video
+        # of the stimulus, the length of the baseline duration will be half of what specified baseline_duration)
+        self.camera_sampling_rate = camera_sampling_rate/2 # see self.baseline_duration comment
+
         self.directions = recoded_directions
 
         self.distance_from_monitor = distance_from_monitor
@@ -56,23 +62,32 @@ class RetinotopicStimulusGeneration:
         self.monitor_dimensions = dict(width=monitor_width, height=monitor_height)
         self.downsample_rate = downsample_rate
 
-    def generate_retinotopic_map(self, direction_length: list, height: int, width: int):
+    def generate_retinotopic_map(self, direction_length: list):
+
+        n_frames_baseline = np.int32(np.ceil(self.baseline_duration*(self.camera_sampling_rate)))
 
         stimuli: list = []
         for direction, length_key, in zip(self.directions, direction_length):
 
             length = direction_length[length_key]
 
+            elength = np.int32(np.floor(length-n_frames_baseline))  # effective length
+
             step_width = self.speed / self.target_frame_rate
             stimulus = self._generate_stimulus(step_width, direction)
-            if stimulus.shape[0] > length:
-                step_width = (self.speed / self.target_frame_rate) * (stimulus.shape[0] / length)
+            if stimulus.shape[0] > elength:
+                step_width = (self.speed / self.target_frame_rate) * (stimulus.shape[0] / elength)
                 stimulus = self._generate_stimulus(step_width, direction)
-            elif stimulus.shape[0] < length:
-                step_width = step_width * (length / stimulus.shape[0])
+            elif stimulus.shape[0] < elength:
+                step_width = step_width * (elength / stimulus.shape[0])
                 stimulus = self._generate_stimulus(step_width, direction)
             else:
                 pass
+
+            baseline_frames = np.zeros((n_frames_baseline, stimulus.shape[1], stimulus.shape[2]))
+
+            stimulus = np.concatenate((baseline_frames, stimulus))
+
             stimuli.append(stimulus)
 
         stimuli: npt.NDArray = np.concatenate(stimuli, axis=0)

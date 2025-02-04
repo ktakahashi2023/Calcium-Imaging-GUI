@@ -33,7 +33,7 @@ class RetinotopicMapping(QWidget):
 
         stim_gen = RetinotopicStimulusGeneration(
             save_directory=os.path.join(wfield_directory, 'save_directory'),
-            speed=experiment_parameters['STIMULUS_SPEED'],
+            speed=experiment_parameters['STIMULUS_SPEED']/2,
             flicker_frequency=experiment_parameters['STIMULUS_FLICKER_FREQUENCY'],
             target_frame_rate=experiment_parameters['STIMULUS_TARGET_FRAME_RATE'],
             square_size=experiment_parameters['STIMULUS_BAR_SQUARE_SIZE'],
@@ -44,10 +44,12 @@ class RetinotopicMapping(QWidget):
             bar_short_edge=experiment_parameters['STIMULUS_BAR_SHORT_EDGE'],
             monitor_resolution_x=experiment_parameters['STIMULUS_MONITOR_RESOLUTION_X'],
             monitor_resolution_y=experiment_parameters['STIMULUS_MONITOR_RESOLUTION_Y'],
+            baseline_duration=experiment_parameters['STIMULUS_BASELINE_DURATION'],
+            camera_sampling_rate=experiment_parameters['CAMERA_SAMPLING_RATE'],
             directions=direction['order']
         )
 
-        stim_gen.generate_retinotopic_map(direction['length'], direction['height'], direction['width'])
+        stim_gen.generate_retinotopic_map(direction['length'])
 
         if progress_dialog.wasCanceled():
             return False
