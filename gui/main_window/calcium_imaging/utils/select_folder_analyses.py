@@ -213,6 +213,7 @@ class SelectFolderDialog(QDialog, ImportMixin):
             self.recording_info_widget.image_dimensions_label.setText(f"Image dimensions (Width by Height): {image_dimensions}")
             self.recording_info_widget.baseline_duration_label.setText(f"Baseline duration: {baseline_duration} frames")
             self.validity_status = validity_status
+            self.nfiles = len(list(self._get_filepaths(folder)))
             self.folder_to_analyses = folder
 
     def _open_folder_dialog_ttl(self) -> str:
