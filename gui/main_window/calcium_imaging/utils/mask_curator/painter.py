@@ -9,6 +9,8 @@ from PyQt6.QtCore import Qt, QRect, QPoint
 from PyQt6.QtGui import QImage, QPainter, QPen, QBrush, QPixmap, QPolygon, QColor
 from PyQt6.QtWidgets import QWidget, QFileDialog
 
+from ..progress_dialog import AnalysisProgressDialog
+
 
 class MaskPainter(QWidget):
     def __init__(
@@ -171,6 +173,7 @@ class MaskPainter(QWidget):
         self.mask_color = color
 
     def generate_mask(self):
+
         if self.background.isNull():
             return None
 
@@ -189,9 +192,22 @@ class MaskPainter(QWidget):
 
         polygon = QPolygon([QPoint(x, y) for x, y in self.drawn_pixels_coord])
 
-        for x in range(self.background.width()):
-            for y in range(self.background.height()):
+        self.history = self.drawn_pixels_coord
+
+        progress_dialog = AnalysisProgressDialog(self, "Creating Mask and saving outline")
+
+        width_range: list = list(range(self.background.width()))
+        height_range: list = list(range(self.background.height()))
+
+        total_files: int = len(width_range) * len(height_range)
+        count: int = 0
+        for x in width_range:
+            for y in height_range:
                 point = QPoint(x, y)
+
+                progress_dialog.update_progress(count, total_files)
+
+                count += 1
 
                 if polygon.containsPoint(point, Qt.FillRule.WindingFill):
                     if self.invert_color_mask:
@@ -208,7 +224,13 @@ class MaskPainter(QWidget):
 
     def accept_mask(self):
 
+        progress_dialog = AnalysisProgressDialog(self, "Accepting mask")
+
+        total_steps = 4
+
         mask_save_name = self.mask_save_name
+
+        progress_dialog.update_progress(1, total_steps)
 
         if os.path.exists(mask_save_name):
             current_time = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -216,10 +238,16 @@ class MaskPainter(QWidget):
         else:
             pass
 
+        progress_dialog.update_progress(2, total_steps)
+
         self.background.save(mask_save_name, 'png')
+
+        progress_dialog.update_progress(3, total_steps)
 
         binarized = self._binarized_mask_generator(self.background.copy())
         binarized.save(f'{mask_save_name}_binarized', 'png')
+
+        progress_dialog.update_progress(4, total_steps)
 
     def _draw_mask_outline(self, contours, painter):
         for i in range(len(contours) - 1):

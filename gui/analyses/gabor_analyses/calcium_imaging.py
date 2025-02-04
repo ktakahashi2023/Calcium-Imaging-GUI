@@ -1,6 +1,10 @@
+from itertools import repeat
 import os
+import glob as glb
+import tempfile
 
 import wfield
+import shutil
 import numpy as np
 import numpy.typing as npt
 
@@ -134,32 +138,76 @@ class CalciumImaging(
             smoothing_radius=smoothing_radius
         )
 
-    def process_stack(self):
-        paths = list(self._get_filepaths(self.directories.get('mixed')))
-        paths = paths[:-1]
+    def process_stack_gui_fragmented(self, fragments: list, process_stack_callback: callable, nfiles):
+        print('Fragmented files under processing')
 
-        results = []
-        stimon_info = []
+        total_files: int = nfiles  + 6
 
-        for i, path in enumerate(paths):
-            print(path)
-            result, info_loop = self._process_calcium_imaging_data(
-                path,
-                self.acquisition_parameters,
-                self.analysis_parameters,
-                return_stimon_info=True
+        fragment_stack: list = []
+        fragment_stack_averaged: list = []
+        fragment_stimon_info: list = []
+
+        count = 0
+        for paths in fragments:
+
+            stimon_info: list = []
+            results: list = []
+            for _count, path in enumerate(paths):
+                if not process_stack_callback(_count, total_files):
+                    break
+
+                result, info_loop = self._process_calcium_imaging_data(
+                    path,
+                    self.acquisition_parameters,
+                    self.analysis_parameters,
+                    return_stimon_info=True
+                )
+
+                results.append(result)
+                stimon_info.append(info_loop)
+
+                if not process_stack_callback(_count + 1, total_files):
+                    break
+
+                del result, info_loop
+
+            _fragment_stack, _fragment_stack_averaged, _ = self._time_align_stack(
+                results,
+                min_dur_trimming=None
             )
-            results.append(result)
-            stimon_info.append(info_loop)
-            del info_loop
 
-        self.stack_time_aligned, self.grand_average_stack = self._time_align_stack(results, min_dur_trimming=None)
+            count += +1  # first non-loop for callback
+            process_stack_callback(count, total_files)
+
+            fragment_stack.append(_fragment_stack)
+            fragment_stack_averaged.append(_fragment_stack_averaged)
+
+            _fragment_stimon_info = self._process_stimon_info(
+                stimon_info=stimon_info,
+                nframes = _fragment_stack.shape[0],
+                save_directory=self.directories['save_directory']
+            )
+
+            fragment_stimon_info.append(_fragment_stimon_info)
+
+        self.stack_time_aligned = np.concatenate(fragment_stack, axis=0)
+        self.stimon_info = np.concatenate(fragment_stimon_info)
+
+        np.save(
+            os.path.join(self.directories['save_directory'], f"stimon_info.npy"),
+            self.stimon_info
+        )
 
         self.export_npy_movie(suppress_open_window=True)
+        count += 1  # second non-loop for callback
+        process_stack_callback(count, total_files)
+
         self.export_avi_movie(
             suppress_open_window=True,
             camera_sampling_rate=self.acquisition_parameters.camera_sampling_rate
         )
+        count += 1  # third non-loop for callback
+        process_stack_callback(count, total_files)
 
         self._export_avi_movie(
             to_save=self.stack_watershed_segmented,
@@ -167,18 +215,8 @@ class CalciumImaging(
             camera_sampling_rate=self.acquisition_parameters.camera_sampling_rate
         )
 
-        # handle stimon info
-        nframes = self.stack_time_aligned.shape[0]
-        stimon_info = list(map(lambda x: x[:nframes], stimon_info))
-
-        stimon_info = np.stack(stimon_info, axis=0)
-        stimon_info = np.mean(stimon_info, axis=0)
-        stimon_info = np.ceil(stimon_info).astype(np.uint8)
-
-        np.save(
-            os.path.join(self.directories['save_directory'], f"stimon_info.npy"),
-            stimon_info
-        )
+        count += 1  # sixth non-loop for callback
+        process_stack_callback(count, total_files)
 
         return self.stack_time_aligned
 
@@ -386,6 +424,22 @@ class CalciumImaging(
             return image_output
 
     @staticmethod
+    def _streaming_mean_mmap(streamed_results: npt.NDArray, result: npt.NDArray, n: int):
+
+        min_length: np.int32 = np.min([streamed_results.shape[2], result.shape[2]])
+
+        results = streamed_results[:, :, :min_length]
+        result = result[:, :, :min_length]
+
+        n_elems = n+result.shape[2]
+
+        concat = np.concatenate([results, result], axis=2)
+
+        streamed = np.apply_along_axis(lambda x, _n:np.sum(x)/_n, 2, concat, n_elems)
+
+        return streamed
+
+    @staticmethod
     def _time_align_stack(stack: list, min_dur_trimming: np.int32 | None = None):
         """
         Aligns and processes a stack of trials for time synchronization.
@@ -430,3 +484,14 @@ class CalciumImaging(
         grand_average_stack: npt.NDArray[np.float64] = np.mean(np.concatenate(stack, axis=2), axis=2)
 
         return stack_time_aligned, grand_average_stack, min_length
+
+    @staticmethod
+    def _process_stimon_info(stimon_info: npt.NDArray, nframes: np.int32, save_directory: str):
+
+        stimon_info = list(map(lambda x: x[:nframes], stimon_info))
+
+        stimon_info = np.stack(stimon_info, axis=0)
+        stimon_info = np.mean(stimon_info, axis=0)
+        stimon_info = np.ceil(stimon_info).astype(np.uint8)
+
+        return stimon_info

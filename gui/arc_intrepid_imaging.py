@@ -95,6 +95,9 @@ class ArcIntrepidImaging(QMainWindow):
             analyses_output = self.gabor_mapping_widget.start_analyses(
                 experiment_directory=select_folder_dialog.folder_to_analyses,
                 experiment_parameters=select_folder_dialog.experiment_parameters,
+                fragmented=select_folder_dialog.fragmented,
+                fragments=select_folder_dialog.fragments,
+                nfiles=select_folder_dialog.nfiles
             )
 
             if analyses_output is False:

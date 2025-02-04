@@ -149,7 +149,7 @@ class AnalyzedGaborWidget(QWidget):
 
         video_frame_colormap = self._prepare_frame_colormap()
 
-        self.open_mask_curator_signal.emit(video_frame_colormap, 'gabor', 'save_directory')
+        self.open_mask_curator_signal.emit(video_frame_colormap, 'gabor', self.save_directory)
 
     def open_intensity_analyzer(self):
         pass

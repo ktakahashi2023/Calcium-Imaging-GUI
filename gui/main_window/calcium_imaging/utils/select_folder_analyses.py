@@ -1,7 +1,14 @@
 import glob as glb
 import os
 
-from PyQt6.QtWidgets import QWidget, QLabel, QGridLayout, QDialog, QPushButton, QMessageBox, QFileDialog, QVBoxLayout
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (
+    QWidget, QLabel,
+    QGridLayout, QDialog,
+    QPushButton, QMessageBox,
+    QFileDialog, QVBoxLayout,
+    QSpinBox, QSlider, QHBoxLayout
+)
 from scipy.io import loadmat
 
 from gui.analyses.mixins import ImportMixin
@@ -40,6 +47,65 @@ class RecordingInfoWidget(QWidget):
         self.setLayout(layout)
 
 
+class FragmentedDialog(QDialog, ImportMixin):
+    def __init__(self, parent, folder_to_analyses):
+        super().__init__(parent)
+
+        self.files, self.len_files = self._get_len_files(
+            list(self._get_filepaths(folder_to_analyses)),
+        )
+        self.fragments = []
+
+        self.tick_interval: int = 20
+
+        self.slider_label = QLabel('Fragment')
+
+        self.slider = QSlider(parent=self, orientation=Qt.Orientation.Horizontal)
+        self.slider.TickPosition(self.slider.TickPosition)
+        self.slider.setTickInterval(self.tick_interval)
+        self.slider.setTickInterval(20)
+
+        self.slider.setMaximum(self.len_files)
+        self.slider.setMinimum(10)
+        self.slider.valueChanged.connect(self._on_value_changed)
+
+        self.accept_button = QPushButton('Accept')
+        self.accept_button.clicked.connect(self._FragmentedDialog__accept)
+
+        layout = QGridLayout()
+
+        layout.addWidget(self.slider_label, 0, 0)
+        layout.addWidget(self.slider, 0, 1)
+
+        layout.setColumnStretch(0, 1)
+        layout.setColumnStretch(1, 3)
+
+        layout.addWidget(self.accept_button, 1, 0, 1, 2)
+
+        layout.setRowStretch(0, 0)
+        layout.setRowStretch(1, 1)
+
+        self.setLayout(layout)
+
+    def _on_value_changed(self, new_value):
+        self.tick_interval = new_value
+        self.slider.setTickInterval(new_value)
+
+    def __accept(self):
+        self.fragmented = True
+        self.fragments = list(zip(*[iter(self.files)]*self.tick_interval))
+
+        self.accept()
+
+    @staticmethod
+    def _get_len_files(files):
+        length = len(files)
+        if length % 2 == 0:
+            return files, length
+        else:
+            return files[:-1], length-1
+
+
 class SelectFolderDialog(QDialog, ImportMixin):
     def __init__(self, parent: QWidget, ttl=False):
         super().__init__(parent)
@@ -53,10 +119,16 @@ class SelectFolderDialog(QDialog, ImportMixin):
         self.start_analyses_button = QPushButton("Start Analyses", self)
         self.start_analyses_button.clicked.connect(self._SelectFolderDialog__accept)
 
-        self.modify_experiment_parameters_button = QPushButton("Modify Experiment Parameters", self)
+        self.fragmented_button = QPushButton('Fragmented')
+        self.fragmented_button.clicked.connect(self.fragmented_dialog)
+
+        self.modify_experiment_parameters_button = QPushButton("Modify params", self)
         self.modify_experiment_parameters_button.clicked.connect(self.modify_experiment_parameters_dialog)
 
         self.recording_info_widget = RecordingInfoWidget(ttl)
+
+        self.fragmented = False
+        self.fragments = None
 
         layout = QGridLayout()
         layout.addWidget(self.recording_info_widget, 0, 0, 1, 2)
@@ -73,7 +145,8 @@ class SelectFolderDialog(QDialog, ImportMixin):
             self.retinotopy = False
             layout.addWidget(self.select_folder_button, 1, 0)
             layout.addWidget(self.modify_experiment_parameters_button, 1, 1)
-            layout.addWidget(self.start_analyses_button, 2, 0)
+            layout.addWidget(self.fragmented_button, 1, 2)
+            layout.addWidget(self.start_analyses_button, 2, 0, 1, 3)
 
         self.setLayout(layout)
         self.setWindowTitle("Select Folder for analysis")
@@ -108,6 +181,18 @@ class SelectFolderDialog(QDialog, ImportMixin):
         else:
             QMessageBox.critical(self, "Error", "No folder selected")
 
+    def fragmented_dialog(self):
+        if hasattr(self, 'folder_to_analyses') and self.validity_status == 'Valid':
+            dialog = FragmentedDialog(parent=self, folder_to_analyses=self.folder_to_analyses)
+            if dialog.exec() == QDialog.DialogCode.Accepted:
+                self.fragmented = True
+                self.fragments = dialog.fragments
+                self.nfiles = dialog.len_files
+            else:
+                self.fragmented = False
+                self.fragments = []
+        else:
+            QMessageBox.critical(self, "Error", "No folder selected")
 
     def modify_experiment_parameters_dialog(self):
         if self.retinotopy:
