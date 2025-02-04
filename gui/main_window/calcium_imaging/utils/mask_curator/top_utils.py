@@ -6,7 +6,7 @@ from gui.icons import get_icon_from_resources
 
 
 class MaskCuratorTopUtils(QDockWidget):
-    def __init__(self, painter):
+    def __init__(self, painter, drawing_history: None | list):
         super().__init__()
         self.painter = painter
 
@@ -15,6 +15,16 @@ class MaskCuratorTopUtils(QDockWidget):
         #     get_icon_from_resources('gui.icons', '')
         # )
         self.back_button.setText("Back")
+
+        self.drawing_history_button = QToolButton(self,)
+        self.drawing_history_button.setText('Draw History')
+        if drawing_history is None or (isinstance(drawing_history, list) and len(drawing_history) == 0):
+            drawable: bool = False
+        else:
+            drawable: bool = True
+        print(f'Drawable: {drawable}')
+        self.drawing_history_button.setEnabled(drawable)
+        self.drawing_history_button.clicked.connect(self.painter.draw_history)
 
         save_action = QAction("Save", self)
 
@@ -44,6 +54,7 @@ class MaskCuratorTopUtils(QDockWidget):
         layout = QHBoxLayout()
         layout.addWidget(self.back_button)
         layout.addWidget(self.save_button)
+        layout.addWidget(self.drawing_history_button)
         layout.addWidget(self.color_picker_mask_button)
         layout.addWidget(self.color_picker_contour_button)
         window.setLayout(layout)

@@ -1,24 +1,28 @@
 import copy
 from datetime import datetime
+from itertools import chain
 from pathlib import PurePath
 
 import cv2
 from flatbuffers.builder import np
 import os
-from PyQt6.QtCore import Qt, QRect, QPoint
+from PyQt6.QtCore import Qt, QRect, QPoint, pyqtSignal
 from PyQt6.QtGui import QImage, QPainter, QPen, QBrush, QPixmap, QPolygon, QColor
-from PyQt6.QtWidgets import QWidget, QFileDialog
+from PyQt6.QtWidgets import QWidget, QFileDialog, QMessageBox
 
 from ..progress_dialog import AnalysisProgressDialog
 
 
 class MaskPainter(QWidget):
+    drawing_history_signal = pyqtSignal(list)
+
     def __init__(
             self,
             parent,
             video_frame_colormap: QImage | None,
             mask_save_name: str,
-            invert_color_mask:  bool
+            invert_color_mask:  bool,
+            drawing_history: None | list
     ):
         super().__init__(parent)
 
@@ -33,6 +37,8 @@ class MaskPainter(QWidget):
         self.contours_original: list[tuple] = copy.deepcopy(self.contours)
 
         self.drawn_pixels_coord: list = []  # (self.contours +- drawn)
+
+        self.drawing_history: None | list = drawing_history
 
         self.background: QImage = self.colormap
 
@@ -57,6 +63,7 @@ class MaskPainter(QWidget):
             self,
             background: QImage | None = None,
             add_previously_drawn_points: bool = False,
+            draw_history: bool = False
     ):
 
         if background is None:
@@ -71,8 +78,10 @@ class MaskPainter(QWidget):
         self._draw_mask_outline(self.contours, painter)
 
         if add_previously_drawn_points:
-
-            coords = self._prepare_coordinates_to_drawing(self.drawn_pixels_coord)
+            if draw_history:
+                coords = self._prepare_coordinates_to_drawing(list(chain.from_iterable(self.drawing_history)))
+            else:
+                coords = self._prepare_coordinates_to_drawing(self.drawn_pixels_coord)
             for coord in coords:
                 self._draw_mask_outline(
                     coord,
@@ -86,6 +95,18 @@ class MaskPainter(QWidget):
 
         self.update()
         return self.painter
+
+    def draw_history(self):
+
+        drawing_history: list = list(chain.from_iterable(copy.deepcopy(self.drawing_history)))
+
+        for count, (x, y) in enumerate(drawing_history):
+
+            print(count)
+
+            self.background.setPixelColor(x, y, self.mask_color)
+
+        self.update()
 
     def draw_at_position(self, position):
 
@@ -119,7 +140,21 @@ class MaskPainter(QWidget):
 
         background_pixmap = self.import_anatomical_image(file_name)
 
-        self.generate_starting_painter(background_pixmap, add_previously_drawn_points=True)
+        msg_box = QMessageBox()
+        msg_box.setWindowTitle("Choose what to superimpose")
+        msg_box.setText("Select:")
+        msg_box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        msg_box.button(QMessageBox.StandardButton.No).setText("Last drawn")
+        msg_box.button(QMessageBox.StandardButton.Yes).setText("All (history)")
+
+        response = msg_box.exec()
+
+        if response == QMessageBox.StandardButton.Yes:
+            draw_history = True
+        else:
+            draw_history = False
+
+        self.generate_starting_painter(background_pixmap, add_previously_drawn_points=True, draw_history=draw_history)
         self.background = background_pixmap.toImage()
 
         self.update()
@@ -190,9 +225,14 @@ class MaskPainter(QWidget):
 
         self.background.save(str(outline_save_name), 'png')
 
-        polygon = QPolygon([QPoint(x, y) for x, y in self.drawn_pixels_coord])
+        if isinstance(self.drawing_history, list):  # processing unfragmented files, self.drawing_history is not
+            # retained for multiple gabor area drawing
+            history = copy.deepcopy(self.drawn_pixels_coord)
+            self.drawing_history_signal.emit(history)
+        else:
+            pass
 
-        self.history = self.drawn_pixels_coord
+        polygon = QPolygon([QPoint(x, y) for x, y in self.drawn_pixels_coord])
 
         progress_dialog = AnalysisProgressDialog(self, "Creating Mask and saving outline")
 
@@ -200,7 +240,7 @@ class MaskPainter(QWidget):
         height_range: list = list(range(self.background.height()))
 
         total_files: int = len(width_range) * len(height_range)
-        count: int = 0
+        count: int = 1
         for x in width_range:
             for y in height_range:
                 point = QPoint(x, y)

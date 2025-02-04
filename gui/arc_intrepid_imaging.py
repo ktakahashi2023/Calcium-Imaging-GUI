@@ -1,5 +1,8 @@
 import os
 
+import numpy as np
+import numpy.typing as npt
+
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QIcon, QImage
 from PyQt6.QtWidgets import QMainWindow, QDialog, QMessageBox, QToolBar, QDockWidget
@@ -20,18 +23,24 @@ from .menu_bar import MainWindowMenuBar
 
 
 class ArcIntrepidImaging(QMainWindow):
+    """
+    Entry class for GUI
+    """
+    analyzed_folder: None
     retinotopic_analyses_data: None
     gabor_analyses_data: None
+    mask_curator_drawing_history: None
+    fragmented: None
     welcoming_central_widget: object
     gabor_mapping_widget: object
     analyzed_gabor_widget: object
     arduino_logger_widget: object
     analyzed_retinotopy_widget: object
     retinotopic_mapping_widget: object
+    prepare_mask_widget: object
 
     def __init__(self):
         super().__init__()
-
         self.setWindowIcon(QIcon(
             os.path.join(
                 os.path.dirname(os.path.dirname(__file__)),
@@ -65,6 +74,8 @@ class ArcIntrepidImaging(QMainWindow):
         self.gabor_analyses_data: None = None
         self.retinotopic_analyses_data: None = None
         self.analyzed_folder: None = None
+        self.mask_curator_drawing_history: None | list = None
+        self.fragmented: None | bool = None
 
         self.welcoming_central_widget.button_open_gabor_mapping.clicked.connect(
             self.open_gabor_mapping
@@ -91,6 +102,12 @@ class ArcIntrepidImaging(QMainWindow):
     def open_gabor_mapping(self):
         select_folder_dialog = SelectFolderDialog(self.gabor_mapping_widget, ttl=False)
         if select_folder_dialog.exec() == QDialog.DialogCode.Accepted:
+
+            self.fragmented = select_folder_dialog.fragmented
+
+            frag = np.array(self.fragmented, dtype=np.bool_)
+
+            np.save(os.path.join(select_folder_dialog.folder_to_analyses, 'save_directory', 'fragmentation_info.npy'), frag)
 
             analyses_output = self.gabor_mapping_widget.start_analyses(
                 experiment_directory=select_folder_dialog.folder_to_analyses,
@@ -189,6 +206,21 @@ class ArcIntrepidImaging(QMainWindow):
 
     def open_mask_curator(self, video_frame_colormap: QImage, retinotopy_or_gabor: str, save_directory: str):
 
+        if self.fragmented is None:
+            self.fragmented: npt.NDArray[np.bool_] = np.load(os.path.join(self.analyzed_folder, 'fragmentation_info.npy'))
+        else:
+            pass
+
+        if self.fragmented:
+            self.fragmented: bool = True
+            if isinstance(self.mask_curator_drawing_history, list): # is None
+                pass
+            else:
+                self.mask_curator_drawing_history = []
+        else:
+            self.fragmented: bool = False
+            pass  # self.mask_curator_drawing_history will be None, handled within MaskCurator
+
         for dock in self.findChildren(QDockWidget):
             self.removeDockWidget(dock)
 
@@ -197,23 +229,28 @@ class ArcIntrepidImaging(QMainWindow):
         self.mask_curator_window = MaskCurator(
             video_frame_colormap=video_frame_colormap,
             retinotopy_or_gabor=retinotopy_or_gabor,
-            save_directory=save_directory
+            save_directory=save_directory,
+            drawing_history=self.mask_curator_drawing_history
         )
 
         self.mask_curator_window.top_utils.back_button.clicked.connect(self.back_from_mask_curator)
+
+        self.mask_curator_window.painter.drawing_history_signal.connect(self._update_drawing_history)
+
         self.setCentralWidget(
             self.mask_curator_window.painter
         )
-
         self.addDockWidget(
             Qt.DockWidgetArea.TopDockWidgetArea,
             self.mask_curator_window.top_utils
         )
-
         self.addDockWidget(
             Qt.DockWidgetArea.BottomDockWidgetArea,
             self.mask_curator_window.bottom_utils
         )
+
+    def _update_drawing_history(self, new_history: list):
+        self.mask_curator_drawing_history.append(new_history)
 
     def back_from_mask_curator(self):
 
