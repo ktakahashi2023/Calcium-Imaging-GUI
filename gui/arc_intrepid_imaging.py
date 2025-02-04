@@ -208,7 +208,11 @@ class ArcIntrepidImaging(QMainWindow):
     def open_mask_curator(self, video_frame_colormap: QImage, retinotopy_or_gabor: str, save_directory: str):
 
         if self.fragmented is None:
-            self.fragmented: npt.NDArray[np.bool_] = np.load(os.path.join(self.analyzed_folder, 'fragmentation_info.npy'))
+            filepath: str = os.path.join(self.analyzed_folder, 'fragmentation_info.npy')
+            if not os.path.exists(filepath):
+                self.fragmented = False
+            else:
+                self.fragmented: npt.NDArray[np.bool_] = np.load(filepath)
         else:
             pass
 
