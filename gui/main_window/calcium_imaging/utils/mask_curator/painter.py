@@ -285,7 +285,7 @@ class MaskPainter(QWidget):
         progress_dialog.update_progress(3, total_steps)
 
         binarized = self._binarized_mask_generator(self.background.copy())
-        binarized.save(f'{mask_save_name}_binarized', 'png')
+        binarized.save(f'{mask_save_name.replace('.png', '')}_binarized.png', 'png')
 
         progress_dialog.update_progress(4, total_steps)
 
