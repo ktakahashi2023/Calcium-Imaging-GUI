@@ -106,8 +106,9 @@ class ArcIntrepidImaging(QMainWindow):
             self.fragmented = select_folder_dialog.fragmented
 
             frag = np.array(self.fragmented, dtype=np.bool_)
-
-            np.save(os.path.join(select_folder_dialog.folder_to_analyses, 'save_directory', 'fragmentation_info.npy'), frag)
+            save_path = os.path.join(select_folder_dialog.folder_to_analyses, 'save_directory')
+            os.makedirs(save_path, exist_ok=True)
+            np.save(os.path.join(save_path, 'fragmentation_info.npy'), frag)
 
             analyses_output = self.gabor_mapping_widget.start_analyses(
                 experiment_directory=select_folder_dialog.folder_to_analyses,
