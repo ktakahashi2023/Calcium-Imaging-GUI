@@ -12,6 +12,7 @@ imageio-ffmpeg==0.4.9
 matplotlib==3.8.1
 matplotlib-inline==0.1.6
 mne==1.5.1
+plotly == 6.0.0
 mne-qt-browser==0.6.0
 moviepy==1.0.3
 mpld3==0.5.10

@@ -65,7 +65,8 @@ class AnalyzedGaborWidget(QWidget):
     window: QWidget
     playback_controls: QDockWidget
     mask_curator_window: MaskCurator
-    open_mask_curator_signal = pyqtSignal(QImage, str, str)
+    open_mask_curator_signal = pyqtSignal(QImage, str, dict, str)
+    intensity_analyzer_signal = pyqtSignal(QImage, str, dict, str)
 
     def __init__(self):
         super().__init__()
@@ -146,27 +147,16 @@ class AnalyzedGaborWidget(QWidget):
         return window
 
     def open_mask_curator(self):
-
+        current_timestamp: dict[str, np.float32] = self.video.calculate_current_time()
         video_frame_colormap = self._prepare_frame_colormap()
 
-        self.open_mask_curator_signal.emit(video_frame_colormap, 'gabor', self.save_directory)
+        self.open_mask_curator_signal.emit(video_frame_colormap, 'gabor', current_timestamp, self.save_directory)
 
     def open_intensity_analyzer(self):
-        pass
-        # video_frame: QImage
-        # video_frame_colormap: QImage
-        # video_frame, video_frame_colormap = self._prepare_frame_colormap(
-        #     return_both=True,
-        #     capture_watershed=False
-        # )
-        #
-        # self.intensity_analyzer_window: object = IntensityAnalyzer(
-        #     stack_time_aligned=np.load(os.path.join(self.save_directory, 'stack_time_aligned.npy')),
-        #     video_frame=video_frame,
-        #     video_frame_colormap=video_frame_colormap
-        # )
-        #
-        # self.intensity_analyzer_window.show()
+        current_timestamp: dict[str, np.float32] = self.video.calculate_current_time()
+        video_frame_colormap = self._prepare_frame_colormap()
+
+        self.intensity_analyzer_signal.emit(video_frame_colormap, 'gabor', current_timestamp, self.save_directory)
 
     def update_timer_widgets(self):
         time: dict[str, np.float32] = self.video.calculate_current_time()

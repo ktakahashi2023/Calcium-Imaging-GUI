@@ -26,6 +26,8 @@ class ArcIntrepidImaging(QMainWindow):
     """
     Entry class for GUI
     """
+    current_position: int | None
+    process_type: None
     analyzed_folder: None
     retinotopic_analyses_data: None
     gabor_analyses_data: None
@@ -71,6 +73,7 @@ class ArcIntrepidImaging(QMainWindow):
         self.retinotopic_mapping_widget = RetinotopicMapping()
         self.prepare_mask_widget = PrepareMask()
 
+        self.current_position: int | None = None
         self.gabor_analyses_data: None = None
         self.retinotopic_analyses_data: None = None
         self.analyzed_folder: None = None
@@ -167,6 +170,7 @@ class ArcIntrepidImaging(QMainWindow):
                 self.analyzed_gabor_widget.top_dock_widget
             )
             self.analyzed_gabor_widget.open_mask_curator_signal.connect(self.open_mask_curator)
+            self.analyzed_gabor_widget.intensity_analyzer_signal.connect(self.open_intensity_analyzer)
         except VisualizationFileError:
             self.back_to_main()
 
@@ -205,8 +209,52 @@ class ArcIntrepidImaging(QMainWindow):
 
             self.setCentralWidget(self.prepare_mask_widget.window())
 
-    def open_mask_curator(self, video_frame_colormap: QImage, retinotopy_or_gabor: str, save_directory: str):
+    def open_intensity_analyzer(
+            self,
+            video_frame_colormap: QImage,
+            process_type: str,
+            current_position,
+            save_directory: str
+    ):
+        for dock in self.findChildren(QDockWidget):
+            self.removeDockWidget(dock)
 
+        self.process_type: str = process_type  # DO NOT REMOVE. This is used in ArcIntrepidImaging.back_from_mask_curator
+        # to go back from visualization (and create a new instance of the widget in use
+
+        self.current_position: int = current_position  # this is used in back_from_mask_curator to return to the
+        # last timestamp
+
+        self.intensity_analyzer_window: object = MaskCurator(
+            video_frame_colormap=video_frame_colormap,
+            retinotopy_or_gabor='intensity',
+            save_directory=save_directory,
+            drawing_history=self.mask_curator_drawing_history
+        )
+
+        self.intensity_analyzer_window.top_utils.back_button.clicked.connect(self.back_from_mask_curator)
+
+        # self.intensity_analyzer_window.painter.drawing_history_signal.connect(self._update_drawing_history)
+
+        self.setCentralWidget(
+            self.intensity_analyzer_window.painter
+        )
+        self.addDockWidget(
+            Qt.DockWidgetArea.TopDockWidgetArea,
+            self.intensity_analyzer_window.top_utils
+        )
+        self.addDockWidget(
+            Qt.DockWidgetArea.BottomDockWidgetArea,
+            self.intensity_analyzer_window.bottom_utils
+        )
+
+    def open_mask_curator(
+            self,
+            video_frame_colormap: QImage,
+            process_type: str,
+            current_position,
+            save_directory: str
+    ):
         if self.fragmented is None:
             filepath: str = os.path.join(self.analyzed_folder, 'fragmentation_info.npy')
             if not os.path.exists(filepath):
@@ -229,11 +277,14 @@ class ArcIntrepidImaging(QMainWindow):
         for dock in self.findChildren(QDockWidget):
             self.removeDockWidget(dock)
 
-        self.retinotopy_or_gabor = retinotopy_or_gabor
+        self.process_type: str = process_type
 
-        self.mask_curator_window = MaskCurator(
+        self.current_position: int = current_position  # this is used in back_from_mask_curator to return to the
+        # last timestamp
+
+        self.mask_curator_window: object = MaskCurator(
             video_frame_colormap=video_frame_colormap,
-            retinotopy_or_gabor=retinotopy_or_gabor,
+            retinotopy_or_gabor=process_type,
             save_directory=save_directory,
             drawing_history=self.mask_curator_drawing_history
         )
@@ -258,14 +309,13 @@ class ArcIntrepidImaging(QMainWindow):
         self.mask_curator_drawing_history.append(new_history)
 
     def back_from_mask_curator(self):
-
-        retinotopy_or_gabor: str = self.retinotopy_or_gabor
-        del self.retinotopy_or_gabor
+        process_type: str = self.process_type
+        del self.process_type
 
         for dock in self.findChildren(QDockWidget):
             self.removeDockWidget(dock)
 
-        match retinotopy_or_gabor:
+        match process_type:
             case 'gabor':
                 del self.analyzed_gabor_widget
                 self.analyzed_gabor_widget = AnalyzedGaborWidget()
@@ -275,7 +325,7 @@ class ArcIntrepidImaging(QMainWindow):
                 self.analyzed_retinotopy_widget = AnalyzedRetinotopyWidget()
                 self.open_analyzed_retinotopy()
             case _:
-                raise ValueError(f'retinotopy_or_gabor must be either gabor or retinotopy. Got {retinotopy_or_gabor}')
+                raise ValueError
 
     def back_to_main(self):
         for toolbar in self.findChildren(QToolBar):

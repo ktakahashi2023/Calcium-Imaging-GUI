@@ -3,6 +3,9 @@ from datetime import datetime
 from itertools import chain
 from pathlib import PurePath
 
+import plotly.graph_objects as go
+import numpy as np
+import numpy.typing as npt
 import cv2
 from flatbuffers.builder import np
 import os
@@ -11,24 +14,25 @@ from PyQt6.QtGui import QImage, QPainter, QPen, QBrush, QPixmap, QPolygon, QColo
 from PyQt6.QtWidgets import QWidget, QFileDialog, QMessageBox
 
 from ..progress_dialog import AnalysisProgressDialog
+from .anatomy_image_handler import AnatomyProjectionHandler
 
 
-class MaskPainter(QWidget):
+class MaskPainter(QWidget, AnatomyProjectionHandler):
     drawing_history_signal = pyqtSignal(list)
 
     def __init__(
             self,
             parent,
             video_frame_colormap: QImage | None,
-            mask_save_name: str,
-            invert_color_mask:  bool,
+            save_directory: str,
+            process_type:  bool,
             drawing_history: None | list
     ):
         super().__init__(parent)
 
         self.setObjectName("mask_painter")
 
-        self.mask_save_name: str = mask_save_name
+        self.save_directory: str = save_directory
 
         self.colormap: QImage = self._import_video_frame(video_frame_colormap)
         self.colormap_original: QImage = self.colormap.copy()
@@ -55,7 +59,16 @@ class MaskPainter(QWidget):
 
         self.drawing: bool = False
 
-        self.invert_color_mask = invert_color_mask
+        if process_type == 'intensity':
+            self.process_type = 'gabor'  # the logic is the same as gabor type. data handling changes
+            self.intensity = True
+        else:
+            if process_type == 'gabor':
+                self.process_type = 'gabor'
+                self.mask_save_name = os.path.join(save_directory, 'gabor_mask.png')
+            elif process_type == 'retinotopy':
+                self.process_type = 'retinotopy'
+                self.mask_save_name = os.path.join(save_directory, 'retinotopy_mask.png')
 
         self.generate_starting_painter()
 
@@ -250,14 +263,14 @@ class MaskPainter(QWidget):
                 count += 1
 
                 if polygon.containsPoint(point, Qt.FillRule.WindingFill):
-                    if self.invert_color_mask:
+                    if self.process_type == 'retinotopy':
                         self.background.setPixelColor(x, y, self.mask_color)
-                    else:
+                    else:  # gabor
                         self.background.setPixelColor(x, y, Qt.GlobalColor.black)
                 else:
-                    if self.invert_color_mask:
+                    if self.process_type == 'retinotopy':
                         self.background.setPixelColor(x, y, Qt.GlobalColor.black)
-                    else:
+                    else: # gabor
                         self.background.setPixelColor(x, y, self.mask_color)
 
         self.update()
@@ -284,10 +297,54 @@ class MaskPainter(QWidget):
 
         progress_dialog.update_progress(3, total_steps)
 
-        binarized = self._binarized_mask_generator(self.background.copy())
-        binarized.save(f"{mask_save_name.replace(r'.png', '')}_binarized.png", 'png')
+        binarized_savename = f"{mask_save_name.replace(r'.png', '')}_binarized.png"
+
+        binarized = self._binarized_mask_generator(self.background.copy(), retinotopy_or_gabor=self.process_type)
+        binarized.save(binarized_savename, 'png')
 
         progress_dialog.update_progress(4, total_steps)
+
+    def accept_intensity_area(self):
+        stack_time_aligned: npt.NDArray = np.load(os.path.join(self.save_directory, 'stack_time_aligned.npy'))
+        stimon_info: npt.NDArray = np.load(os.path.join(self.save_directory, 'stimon_info.npy'))
+
+        stimon_info = np.where(stimon_info == 1)[0]
+
+        pixel_coords = self.drawn_pixels_coord
+        x: list = np.int32(np.mean(list(map(lambda x: x[0], pixel_coords))))
+        y: list = np.int32(np.mean(list(map(lambda x: x[1], pixel_coords))))
+
+        to_plot = stack_time_aligned[x, y, :]
+
+        extr = [to_plot.min(), to_plot.max()]
+
+        fig = go.Figure()
+
+        fig.add_trace(
+            go.Scatter(
+                y=to_plot,
+                mode='lines',
+                name='Signal',
+                line=dict(color='black'),
+            )
+        )
+
+        fig.add_vrect(x0=stimon_info[0], x1=stimon_info[-1], row="all", col=1,
+                      annotation_text='ON', annotation_position="top left",
+                      fillcolor="red", opacity=0.15, line_width=0
+                      )
+
+        fig.update_layout(
+            # title="Pixel Time Series",
+            xaxis=dict(title=dict(text="Time (s)", font=dict(size=18))),
+            yaxis=dict(title=dict(text="z-score (ΔF/F)", font=dict(size=18))),
+            template="simple_white"
+        )
+        fig.write_html('test.html')
+
+        fig.show()
+
+        save_name = os.path.join(self.save_directory, f'intensity_over_time-X_{x}_Y_{y}.png')
 
     def _draw_mask_outline(self, contours, painter):
         for i in range(len(contours) - 1):
@@ -315,24 +372,6 @@ class MaskPainter(QWidget):
         return to_ret
 
     @staticmethod
-    def import_anatomical_image(file_name: str):
-
-        background_image = cv2.imread(file_name)
-        background_image = cv2.cvtColor(background_image, cv2.COLOR_BGR2RGB)
-        background_height, background_width, _ = background_image.shape
-
-        background_image = QImage(
-            background_image.data,
-            background_width,
-            background_height,
-            background_width * 3,
-            QImage.Format.Format_RGB888
-        )
-        background_pixmap = QPixmap.fromImage(background_image)
-
-        return background_pixmap
-
-    @staticmethod
     def _import_video_frame(video_frame: any):
         if isinstance(video_frame, QPixmap):
             image = video_frame.toImage()
@@ -343,13 +382,20 @@ class MaskPainter(QWidget):
         return image
 
     @staticmethod
-    def _binarized_mask_generator(image: QImage):
+    def _binarized_mask_generator(image: QImage, retinotopy_or_gabor):
+
+        if retinotopy_or_gabor == 'gabor':
+            background_color = Qt.GlobalColor.white
+            foreground_color = Qt.GlobalColor.black
+        else:
+            background_color = Qt.GlobalColor.black
+            foreground_color = Qt.GlobalColor.white
 
         for x in range(image.width()):
             for y in range(image.height()):
                 if QColor(image.pixel(x, y)) == QColor(Qt.GlobalColor.black):
-                    image.setPixelColor(x, y, QColor(Qt.GlobalColor.black))
+                    image.setPixelColor(x, y, QColor(background_color))
                 else:
-                    image.setPixelColor(x, y, QColor(Qt.GlobalColor.white))
+                    image.setPixelColor(x, y, QColor(foreground_color))
 
         return image

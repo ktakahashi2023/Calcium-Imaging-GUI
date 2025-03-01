@@ -1,4 +1,3 @@
-import os
 from PyQt6.QtWidgets import QWidget, QVBoxLayout
 from .bottom_utils import MaskCuratorBottomUtils
 from .painter import MaskPainter
@@ -25,24 +24,22 @@ class MaskCurator(QWidget):
             mask_curator_constants.WINDOW_SIZE[1]
         )
 
-        if retinotopy_or_gabor == 'gabor':
-            mask_save_name = os.path.join(save_directory, 'gabor_mask.png')
-            invert_color_mask = False
+        if retinotopy_or_gabor == 'intensity':
+            intensity: bool = True
         else:
-            mask_save_name = os.path.join(save_directory, 'retinotopy_mask.png')
-            invert_color_mask = True
+            intensity: bool = False
 
         self.drawing_history: list | None = drawing_history
 
         self.painter = MaskPainter(
             parent=self,
             video_frame_colormap=video_frame_colormap,
-            mask_save_name=mask_save_name,
-            invert_color_mask=invert_color_mask,
+            save_directory=save_directory,
+            process_type=retinotopy_or_gabor,
             drawing_history=self.drawing_history
         )
 
-        self.bottom_utils = MaskCuratorBottomUtils(parent=self, painter=self.painter)
+        self.bottom_utils = MaskCuratorBottomUtils(parent=self, painter=self.painter, intensity=intensity)
         self.top_utils = MaskCuratorTopUtils(painter=self.painter, drawing_history=self.drawing_history)
 
         layout = QVBoxLayout()

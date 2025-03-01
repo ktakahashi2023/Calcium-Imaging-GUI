@@ -1,11 +1,12 @@
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QAction
-from PyQt6.QtWidgets import QToolButton, QMenu, QColorDialog, QDockWidget, QHBoxLayout, QWidget
+from PyQt6.QtWidgets import QToolButton, QMenu, QColorDialog, QDockWidget, QHBoxLayout, QWidget, QPushButton
 
 from gui.icons import get_icon_from_resources
+from .publication_video_exporter import PublicationVideoExporter
 
 
-class MaskCuratorTopUtils(QDockWidget):
+class MaskCuratorTopUtils(QDockWidget, PublicationVideoExporter):
     def __init__(self, painter, drawing_history: None | list):
         super().__init__()
         self.painter = painter
@@ -34,6 +35,10 @@ class MaskCuratorTopUtils(QDockWidget):
         self.save_button.setMenu(self._create_save_menu())
         self.save_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
 
+        self.export_publication_video_button = QPushButton(self)
+        self.export_publication_video_button.setText("Export Video")
+        self.export_publication_video_button.clicked.connect(self.export_publication_video)
+
         self.color_picker_mask_button = QToolButton(self)
         self.color_picker_mask_button.setIcon(
             get_icon_from_resources('gui.icons', 'color_icon.png')
@@ -54,6 +59,7 @@ class MaskCuratorTopUtils(QDockWidget):
         layout = QHBoxLayout()
         layout.addWidget(self.back_button)
         layout.addWidget(self.save_button)
+        layout.addWidget(self.export_publication_video_button)
         layout.addWidget(self.drawing_history_button)
         layout.addWidget(self.color_picker_mask_button)
         layout.addWidget(self.color_picker_contour_button)

@@ -141,20 +141,18 @@ class CalciumImaging(
     def process_stack_gui_fragmented(self, fragments: list, process_stack_callback: callable, nfiles):
         print('Fragmented files under processing')
 
-        total_files: int = nfiles  + 6
+        total_files: int = nfiles  + 3
 
         fragment_stack: list = []
         fragment_stack_averaged: list = []
         fragment_stimon_info: list = []
 
-        count = 0
+        count = 1
         for paths in fragments:
 
             stimon_info: list = []
             results: list = []
             for _count, path in enumerate(paths):
-                if not process_stack_callback(_count, total_files):
-                    break
 
                 result, info_loop = self._process_calcium_imaging_data(
                     path,
@@ -166,7 +164,7 @@ class CalciumImaging(
                 results.append(result)
                 stimon_info.append(info_loop)
 
-                if not process_stack_callback(_count + 1, total_files):
+                if not process_stack_callback(count + 1, total_files):
                     break
 
                 del result, info_loop
@@ -175,9 +173,6 @@ class CalciumImaging(
                 results,
                 min_dur_trimming=None
             )
-
-            count += +1  # first non-loop for callback
-            process_stack_callback(count, total_files)
 
             fragment_stack.append(_fragment_stack)
             fragment_stack_averaged.append(_fragment_stack_averaged)
