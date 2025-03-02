@@ -1,5 +1,6 @@
 import os
 import cv2
+import numpy as np
 from pathlib import PurePath
 from PyQt6.QtWidgets import QFileDialog
 from .anatomy_image_handler import AnatomyProjectionHandler
@@ -27,13 +28,19 @@ class PublicationVideoExporter(AnatomyProjectionHandler):
 
         anatomy_cv2 = cv2.resize(anatomy_cv2, (width, height))
 
+        width = np.int32(np.ceil(width * 0.07))
+        height = np.int32(np.ceil(height * 0.15))
+
         while colormap_cap.isOpened():
             ret, frame = colormap_cap.read()
+
             if not ret:
                 break
             else:
+                colormap = frame[5: height + 5, 5: width + 5, :]
                 frame = cv2.convertScaleAbs(frame, alpha=0.5, beta=0)
                 blended = cv2.addWeighted(anatomy_cv2, 0.8, frame, 0.8, 0)
+                blended[5: height + 5, 5: width + 5, :] = colormap
                 out.write(blended)
 
         out.release()

@@ -68,53 +68,6 @@ class HaemodynamicCorrectionMixin:
             to_smoothing: npt.NDArray,
             smoothing_factor: np.int32
     ) -> npt.NDArray:
-        """
-        Compute temporal smoothing for a given data array.
-
-        Parameters:
-        -----------
-        to_smoothing : npt.NDArray
-            A 2-dimensional NumPy array representing the data to be smoothed. The data should have
-            temporal values along the columns.
-
-        smoothing_factor : np.int32
-            An integer specifying the size of the smoothing window for temporal smoothing.
-
-        Returns:
-        --------
-        smoothed : npt.NDArray
-            A NumPy array containing the smoothed data.
-
-        Notes:
-        ------
-        This function performs temporal smoothing on a 2D data array. It applies a smoothing kernel to
-        the data, which is calculated based on the provided 'smoothing_factor'. The function operates
-        on temporal data, with each column representing a different temporal signal.
-
-        The steps involved in the smoothing process include:
-        1. Reshaping the input data to work with it more effectively.
-
-        2. Creating a smoothing kernel based on the 'smoothing_factor'.
-
-        3. Calculating cumulative sums for segments of the data to handle the edges efficiently.
-
-        4. Applying the smoothing kernel using 2D convolution.
-
-        5. Concatenating the smoothed segments back together.
-
-        The result is a smoothed data array.
-
-        Example:
-        ---------
-        >>> data_to_smooth = np.array([[1, 2, 3, 4, 5],
-        ...                           [6, 7, 8, 9, 10]])
-        >>> smoothing_window = 3
-        >>> smoothed_data = compute_temporal_smoothing(data_to_smooth, smoothing_window)
-        >>> print(smoothed_data)
-        array([[0.5, 2.5, 3.5, 4.5],
-               [6.5, 8.5, 9.5, 10.5]])
-        """
-
         kernel: npt.NDArray = np.ones((1, smoothing_factor)) / smoothing_factor
 
         padding_begin: npt.NDArray = to_smoothing[:, 0:smoothing_factor - 2].cumsum(axis=1)
