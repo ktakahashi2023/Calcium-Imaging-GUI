@@ -1,12 +1,13 @@
 import copy
+import json
 from datetime import datetime
 from itertools import chain
 from pathlib import PurePath
 
 import plotly.graph_objects as go
 import numpy as np
-import numpy.typing as npt
 import cv2
+import numpy.typing as npt
 from flatbuffers.builder import np
 import os
 from PyQt6.QtCore import Qt, QRect, QPoint, pyqtSignal
@@ -305,46 +306,67 @@ class MaskPainter(QWidget, AnatomyProjectionHandler):
         progress_dialog.update_progress(4, total_steps)
 
     def accept_intensity_area(self):
-        stack_time_aligned: npt.NDArray = np.load(os.path.join(self.save_directory, 'stack_time_aligned.npy'))
-        stimon_info: npt.NDArray = np.load(os.path.join(self.save_directory, 'stimon_info.npy'))
 
-        stimon_info = np.where(stimon_info == 1)[0]
+        video = np.load(os.path.join(self.save_directory, 'stack_time_aligned.npy')) * 10 ** 4
 
-        pixel_coords = self.drawn_pixels_coord
-        x: list = np.int32(np.mean(list(map(lambda x: x[0], pixel_coords))))
-        y: list = np.int32(np.mean(list(map(lambda x: x[1], pixel_coords))))
+        file_name, _ = QFileDialog.getOpenFileName(self, "Select Image", self.save_directory, "*.json")
 
-        to_plot = stack_time_aligned[x, y, :]
+        if file_name:
+            with open(file_name, 'rb') as f:
+                info = json.load(f)
 
-        extr = [to_plot.min(), to_plot.max()]
+            min_threshold = info['min_threshold']
+            max_threshold = info['max_threshold']
+            video[video < min_threshold] = min_threshold
+            video[video > max_threshold] = max_threshold
 
-        fig = go.Figure()
-
-        fig.add_trace(
-            go.Scatter(
-                y=to_plot,
-                mode='lines',
-                name='Signal',
-                line=dict(color='black'),
+            norm = cv2.normalize(
+                video,
+                None,
+                alpha=0,
+                beta=255,
+                norm_type=cv2.NORM_MINMAX,
+                dtype=cv2.CV_8UC1
             )
-        )
 
-        fig.add_vrect(x0=stimon_info[0], x1=stimon_info[-1], row="all", col=1,
-                      annotation_text='ON', annotation_position="top left",
-                      fillcolor="red", opacity=0.15, line_width=0
-                      )
+            pixel_coords = self.drawn_pixels_coord
+            x: list = np.int32(np.mean(list(map(lambda x: x[0], pixel_coords))))
+            y: list = np.int32(np.mean(list(map(lambda x: x[1], pixel_coords))))
 
-        fig.update_layout(
-            # title="Pixel Time Series",
-            xaxis=dict(title=dict(text="Time (s)", font=dict(size=18))),
-            yaxis=dict(title=dict(text="z-score (ΔF/F)", font=dict(size=18))),
-            template="simple_white"
-        )
-        fig.write_html('test.html')
+            to_plot = norm[:, x, y]
 
-        fig.show()
+            extr = [to_plot.min(), to_plot.max()]
 
-        save_name = os.path.join(self.save_directory, f'intensity_over_time-X_{x}_Y_{y}.png')
+            stimon_info: npt.NDArray = np.load(os.path.join(self.save_directory, 'stimon_info.npy'))
+            stimon_info = np.where(stimon_info == 1)[0]
+
+            fig = go.Figure()
+
+            fig.add_trace(
+                go.Scatter(
+                    y=to_plot,
+                    mode='lines',
+                    name='Signal',
+                    line=dict(color='black'),
+                )
+            )
+
+            fig.add_vrect(x0=stimon_info[0], x1=stimon_info[-1], row="all", col=1,
+                          annotation_text='ON', annotation_position="top left",
+                          fillcolor="red", opacity=0.15, line_width=0
+                          )
+
+            fig.update_layout(
+                # title="Pixel Time Series",
+                xaxis=dict(title=dict(text="Time (s)", font=dict(size=18))),
+                yaxis=dict(title=dict(text="z-score (ΔF/F)", font=dict(size=18))),
+                template="simple_white"
+            )
+            fig.write_html('test.html')
+
+            fig.show()
+
+            save_name = os.path.join(self.save_directory, f'intensity_over_time-X_{x}_Y_{y}.png')
 
     def _draw_mask_outline(self, contours, painter):
         for i in range(len(contours) - 1):

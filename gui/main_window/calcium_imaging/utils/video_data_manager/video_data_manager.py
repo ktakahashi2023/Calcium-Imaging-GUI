@@ -253,19 +253,17 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
 
         out.release()
 
-        # to_json = dict(
-        #     colormap=color_map,
-        #     min_threshold=min_threshold,
-        #     max_threshold=max_threshold,
-        #     frames_to_exp=frames_to_exp.tolist(),
-        # )
-        #
-        # json_filename = os.path.join(self.directory, f'{color_map.lower()}_{min_threshold}_{max_threshold}.json')
-        #
-        # with open(json_filename, 'w') as f:
-        #     f.write(json.dumps(to_json))
+        to_json = dict(
+            colormap=color_map,
+            min_threshold=min_threshold,
+            max_threshold=max_threshold,
+        )
+
+        json_filename = os.path.join(self.directory, f'{color_map.lower()}_{min_threshold}_{max_threshold}.json')
+
+        with open(json_filename, 'w') as f:
+            f.write(json.dumps(to_json))
 
         self.stack_color_map = video
 
         return file_name
-
