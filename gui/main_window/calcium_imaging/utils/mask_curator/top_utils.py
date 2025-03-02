@@ -7,9 +7,10 @@ from .publication_video_exporter import PublicationVideoExporter
 
 
 class MaskCuratorTopUtils(QDockWidget, PublicationVideoExporter):
-    def __init__(self, painter, drawing_history: None | list):
+    def __init__(self, painter, drawing_history: None | list, save_directory):
         super().__init__()
         self.painter = painter
+        self.save_directory = save_directory
 
         self.back_button = QToolButton(self)
         # self.back_button.setIcon(

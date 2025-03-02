@@ -1,4 +1,5 @@
 import os
+import json
 from pathlib import Path
 
 import cv2
@@ -190,7 +191,6 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
             self.play()
 
     def change_color_map(self, color_map_info: dict):
-
         color_map = color_map_info['color_map']
         min_threshold = color_map_info['min_threshold']
         max_threshold = color_map_info['max_threshold']
@@ -209,6 +209,25 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
             dtype=cv2.CV_8UC1
         )
 
+        bar = np.linspace(255, 0, norm.shape[1], dtype=np.uint8).reshape(-1, 1)
+        bar = cv2.applyColorMap(bar, eval(f"cv2.{color_map}"))
+
+        width = np.int32(np.ceil(norm.shape[1] * 0.07))
+        height = np.int32(np.ceil(norm.shape[2] * 0.15))
+        bar = cv2.resize(bar, (width, height))
+        bar[:1, :, :] = 0
+        bar[-1:, :, :] = 0
+        bar[:, :1, :] = 0
+        bar[:, -1:, :] = 0
+
+        font = cv2.FONT_HERSHEY_SIMPLEX
+        font_scale = 0.25
+        thickness = 1
+        color = (0, 0, 0)
+
+        cv2.putText(bar, "1", (width // 4, 10), font, font_scale, color, thickness, cv2.LINE_AA)
+        cv2.putText(bar, "0", (width // 4, height - 5), font, font_scale, color, thickness, cv2.LINE_AA)
+
         file_name = os.path.join(self.directory, f'stack_time_aligned_{color_map.lower()}.avi')
 
         fourcc = cv2.VideoWriter_fourcc(*'XVID')
@@ -219,15 +238,32 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
             (video.shape[2], video.shape[1])
         )
 
+        frames_to_exp = np.empty([norm.shape[0], norm.shape[1], norm.shape[2], 3])
         for idx, frame in enumerate(norm):
 
             color_frame = cv2.applyColorMap(
                 frame,
                 eval(f"cv2.{color_map}")
             )
+            color_frame[5:height+5, 5:width+5] = bar
+
+            frames_to_exp[idx, :, :, :] = color_frame
+
             out.write(color_frame)
 
         out.release()
+
+        # to_json = dict(
+        #     colormap=color_map,
+        #     min_threshold=min_threshold,
+        #     max_threshold=max_threshold,
+        #     frames_to_exp=frames_to_exp.tolist(),
+        # )
+        #
+        # json_filename = os.path.join(self.directory, f'{color_map.lower()}_{min_threshold}_{max_threshold}.json')
+        #
+        # with open(json_filename, 'w') as f:
+        #     f.write(json.dumps(to_json))
 
         self.stack_color_map = video
 

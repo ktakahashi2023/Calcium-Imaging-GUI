@@ -39,8 +39,16 @@ class MaskCurator(QWidget):
             drawing_history=self.drawing_history
         )
 
-        self.bottom_utils = MaskCuratorBottomUtils(parent=self, painter=self.painter, intensity=intensity)
-        self.top_utils = MaskCuratorTopUtils(painter=self.painter, drawing_history=self.drawing_history)
+        self.bottom_utils = MaskCuratorBottomUtils(
+            parent=self,
+            painter=self.painter,
+            intensity=intensity
+        )
+        self.top_utils = MaskCuratorTopUtils(
+            painter=self.painter,
+            drawing_history=self.drawing_history,
+            save_directory=save_directory
+        )
 
         layout = QVBoxLayout()
         layout.addWidget(self.painter)
