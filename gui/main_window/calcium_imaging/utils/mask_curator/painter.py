@@ -1,11 +1,10 @@
 import copy
 import json
-import matplotlib.pyplot as plt
 from datetime import datetime
 from itertools import chain
 from pathlib import PurePath
 
-import plotly.graph_objects as go
+import matplotlib.pyplot as plt
 import numpy as np
 import cv2
 import numpy.typing as npt
@@ -312,21 +311,33 @@ class MaskPainter(QWidget, AnatomyProjectionHandler):
 
         cap = cv2.VideoCapture(os.path.join(self.save_directory, 'stack_time_aligned.avi'))
         fps = cap.get(cv2.CAP_PROP_FPS)
+        duration = np.int32(np.ceil(stack_time_aligned.shape[0] / fps))
+        del cap, fps
 
-        pixel_coords = self.drawn_pixels_coord
-        x: list = np.int32(np.mean(list(map(lambda x: x[0], pixel_coords))))
-        y: list = np.int32(np.mean(list(map(lambda x: x[1], pixel_coords))))
+        pixel_coords = np.array(self.drawn_pixels_coord)
+        diff = np.diff(pixel_coords, axis=0)
+        pos = np.where(np.abs(diff[:, 0])>10)[0]
+        pos = np.append(pos, [pixel_coords.shape[0]])
 
-        to_plot = stack_time_aligned[:, x, y]
+        pixels_to_plot = np.empty([pos.size, 2], dtype=np.int32)
+        for count, idx in enumerate(pos):
+            if count == 0:
+                pixel_coord = pixel_coords[:idx, :]
+            else:
+                pixel_coord = pixel_coords[pos[count-1]: idx, :]
 
-        extr = [to_plot.min(), to_plot.max()]
+            x: list = np.int32(np.mean(pixel_coord[:, 0]))
+            y: list = np.int32(np.mean(pixel_coord[:, 1]))
+            pixels_to_plot[count, :] = x, y
+
+        del pixel_coord, pixel_coords, diff, pos, count, idx, x, y
 
         stimon_info: npt.NDArray = np.load(os.path.join(self.save_directory, 'stimon_info.npy'))
         stimon_info = np.where(stimon_info == 1)[0]
 
-        duration = np.int32(np.ceil(to_plot.shape[0]/fps))
-
         fig, ax = plt.subplots(1, 1, layout='tight')
+
+        to_plot = stack_time_aligned[:, x, y]
 
         ax.plot(to_plot, color='k')
 
@@ -343,7 +354,7 @@ class MaskPainter(QWidget, AnatomyProjectionHandler):
         ax.set_xlabel('Time (s)', fontsize=18)
         ax.set_ylabel("ΔF/F", fontsize=18)
 
-        save_name = os.path.join(self.save_directory, f'intensity_over_time-X_{x}_Y_{y}.png')
+        save_name = os.path.join(self.save_directory, f'intensity_over_time.png')
 
         fig.savefig(save_name, dpi=500)
 

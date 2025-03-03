@@ -621,8 +621,8 @@ class ImportMixin:
         negative_indices: npt.NDArray[np.int64] = np.where(differences > 0)[0]
         first_stimon: np.int32 = np.int32(negative_indices[np.argmin(np.abs(differences[negative_indices]))])
 
-        stimon_frames: npt.NDArray[np.bool_] = np.ones(frame_time.shape, dtype=np.bool_)
-        stimon_frames[:first_stimon] = False
+        stimon_frames: npt.NDArray[np.bool_] = np.zeros(frame_time.shape, dtype=np.bool_)
+        stimon_frames[first_stimon:metadata['poststim_samples']] = True
 
         metadata_updated: dict[any] = {
             'original': metadata,
