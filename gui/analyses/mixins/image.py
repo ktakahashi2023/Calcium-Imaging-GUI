@@ -27,8 +27,6 @@ class ImageMixin:
         interpolator = interp1d(clean_frame_time, clean_image, fill_value="extrapolate")
         interpolated_image: npt.NDArray[np.float64] = interpolator(clean_timestamps)
 
-        # breakpoint()
-
         norm: npt.NDArray[np.float64] = self.compute_baseline_norm(
             interpolated_image,
             baseline_duration=baseline_duration,
@@ -36,8 +34,6 @@ class ImageMixin:
             keepdims=True
         )
 
-        # norm = self._compute_histogram_normalization(norm)
-        # norm = self._compute_pca(norm)
         norm = norm.reshape(-1, norm.shape[-1])
 
         return norm

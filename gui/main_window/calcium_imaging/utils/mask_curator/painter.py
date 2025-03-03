@@ -329,16 +329,25 @@ class MaskPainter(QWidget, AnatomyProjectionHandler):
                 dtype=cv2.CV_8UC1
             )
 
-            pixel_coords = self.drawn_pixels_coord
-            x: list = np.int32(np.mean(list(map(lambda x: x[0], pixel_coords))))
-            y: list = np.int32(np.mean(list(map(lambda x: x[1], pixel_coords))))
+            pixel_coords = np.array(self.drawn_pixels_coord)
+            diff = np.diff(pixel_coords, axis=0)
+            pos = np.where(np.abs(diff[:, 0])>10)[0]
 
-            to_plot = norm[:, x, y]
+            pixels_to_plot = np.empty([pos.size, 2], dtype=np.int32)
+            for count, idx in enumerate(pos):
+                if count == 0:
+                    pixel_coord = pixel_coords[0: idx, :]
+                else:
+                    pixel_coord = pixel_coords[pos[count-1]: idx, :]
 
-            extr = [to_plot.min(), to_plot.max()]
+                x: list = np.int32(np.mean(pixel_coord[:, 0]))
+                y: list = np.int32(np.mean(pixel_coord[:, 1]))
+                pixels_to_plot[count, :] = x, y
 
             stimon_info: npt.NDArray = np.load(os.path.join(self.save_directory, 'stimon_info.npy'))
             stimon_info = np.where(stimon_info == 1)[0]
+
+            to_plot = norm[:, x, y]
 
             fig = go.Figure()
 

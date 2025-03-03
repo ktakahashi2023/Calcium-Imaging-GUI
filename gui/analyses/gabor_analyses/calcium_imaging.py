@@ -370,9 +370,6 @@ class CalciumImaging(
 
         image_processed = image_raw.copy()
 
-        # if analysis_parameters.do_gaussian_smoothing:
-        #     image_processed = self.apply_gaussian_smoothing(image_processed, analysis_parameters.gaussian_smoothing)
-
         clean_timestamps = metadata['analog_aligned']['frame_time'][:image_info['last_accepted_video_frame']]
 
         norm_blue = self.process_single_colorline(
