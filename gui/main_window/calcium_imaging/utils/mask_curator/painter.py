@@ -1,5 +1,6 @@
 import copy
 import json
+import matplotlib.pyplot as plt
 from datetime import datetime
 from itertools import chain
 from pathlib import PurePath
@@ -307,66 +308,48 @@ class MaskPainter(QWidget, AnatomyProjectionHandler):
 
     def accept_intensity_area(self):
 
-        video = np.load(os.path.join(self.save_directory, 'stack_time_aligned.npy')) * 10 ** 4
+        stack_time_aligned = np.load(os.path.join(self.save_directory, 'stack_time_aligned.npy')) * 10 ** 3
 
-        file_name, _ = QFileDialog.getOpenFileName(self, "Select Image", self.save_directory, "*.json")
+        cap = cv2.VideoCapture(os.path.join(self.save_directory, 'stack_time_aligned.avi'))
+        fps = cap.get(cv2.CAP_PROP_FPS)
 
-        if file_name:
-            with open(file_name, 'rb') as f:
-                info = json.load(f)
+        pixel_coords = self.drawn_pixels_coord
+        x: list = np.int32(np.mean(list(map(lambda x: x[0], pixel_coords))))
+        y: list = np.int32(np.mean(list(map(lambda x: x[1], pixel_coords))))
 
-            min_threshold = info['min_threshold']
-            max_threshold = info['max_threshold']
-            video[video < min_threshold] = min_threshold
-            video[video > max_threshold] = max_threshold
+        to_plot = stack_time_aligned[:, x, y]
 
-            norm = cv2.normalize(
-                video,
-                None,
-                alpha=0,
-                beta=255,
-                norm_type=cv2.NORM_MINMAX,
-                dtype=cv2.CV_8UC1
-            )
+        extr = [to_plot.min(), to_plot.max()]
 
-            pixel_coords = self.drawn_pixels_coord
-            x: list = np.int32(np.mean(list(map(lambda x: x[0], pixel_coords))))
-            y: list = np.int32(np.mean(list(map(lambda x: x[1], pixel_coords))))
+        stimon_info: npt.NDArray = np.load(os.path.join(self.save_directory, 'stimon_info.npy'))
+        stimon_info = np.where(stimon_info == 1)[0]
 
-            to_plot = norm[:, x, y]
+        duration = np.int32(np.ceil(to_plot.shape[0]/fps))
 
-            extr = [to_plot.min(), to_plot.max()]
+        fig, ax = plt.subplots(1, 1, layout='tight')
 
-            stimon_info: npt.NDArray = np.load(os.path.join(self.save_directory, 'stimon_info.npy'))
-            stimon_info = np.where(stimon_info == 1)[0]
+        ax.plot(to_plot, color='k')
 
-            fig = go.Figure()
+        ax.axvspan(min(stimon_info), max(stimon_info), color='r', alpha=0.1)
 
-            fig.add_trace(
-                go.Scatter(
-                    y=to_plot,
-                    mode='lines',
-                    name='Signal',
-                    line=dict(color='black'),
-                )
-            )
+        ax.tick_params(axis='both', labelsize=14)
 
-            fig.add_vrect(x0=stimon_info[0], x1=stimon_info[-1], row="all", col=1,
-                          annotation_text='ON', annotation_position="top left",
-                          fillcolor="red", opacity=0.15, line_width=0
-                          )
+        x_ticks = np.linspace(0, to_plot.shape[0] - 1, 5)
+        x_labels = list(map(str, np.linspace(0, duration, 5)))
 
-            fig.update_layout(
-                # title="Pixel Time Series",
-                xaxis=dict(title=dict(text="Time (s)", font=dict(size=18))),
-                yaxis=dict(title=dict(text="z-score (ΔF/F)", font=dict(size=18))),
-                template="simple_white"
-            )
-            fig.write_html('test.html')
+        ax.set_xticks(x_ticks)
+        ax.set_xticklabels(x_labels)
 
-            fig.show()
+        ax.set_xlabel('Time (s)', fontsize=18)
+        ax.set_ylabel("ΔF/F", fontsize=18)
 
-            save_name = os.path.join(self.save_directory, f'intensity_over_time-X_{x}_Y_{y}.png')
+        save_name = os.path.join(self.save_directory, f'intensity_over_time-X_{x}_Y_{y}.png')
+
+        fig.savefig(save_name, dpi=500)
+
+        os.startfile(save_name)
+
+        fig.show()
 
     def _draw_mask_outline(self, contours, painter):
         for i in range(len(contours) - 1):
