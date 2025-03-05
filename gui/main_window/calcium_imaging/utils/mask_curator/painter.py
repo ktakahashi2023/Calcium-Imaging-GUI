@@ -1,4 +1,5 @@
 import copy
+import json
 from datetime import datetime
 from itertools import chain
 from pathlib import PurePath
@@ -318,33 +319,33 @@ class MaskPainter(QWidget, AnatomyProjectionHandler):
         pos = np.where(np.abs(diff[:, 0])>10)[0]
         pos = np.append(pos, [pixel_coords.shape[0]])
 
-        pixels_to_plot = np.empty([pos.size, 2], dtype=np.int32)
+        to_plot = []
         for count, idx in enumerate(pos):
             if count == 0:
                 pixel_coord = pixel_coords[:idx, :]
             else:
                 pixel_coord = pixel_coords[pos[count-1]: idx, :]
 
-            x: list = np.int32(np.mean(pixel_coord[:, 0]))
-            y: list = np.int32(np.mean(pixel_coord[:, 1]))
-            pixels_to_plot[count, :] = x, y
+            to_plot.append(np.mean(stack_time_aligned[:, pixel_coord[:, 0], pixel_coord[:, 1]], axis=1,
+                              dtype=np.float32))
 
-        del pixel_coord, pixel_coords, diff, pos, count, idx, x, y
+        del pixel_coord, pixel_coords, diff, pos, count, idx
 
         stimon_info: npt.NDArray = np.load(os.path.join(self.save_directory, 'stimon_info.npy'))
         stimon_info = np.where(stimon_info == 1)[0]
 
+        colors = ['red', 'blue']
+
         fig, ax = plt.subplots(1, 1, layout='tight')
 
-        to_plot = stack_time_aligned[:, x, y]
-
-        ax.plot(to_plot, color='k')
+        for arr, color in zip(to_plot, colors):
+            ax.plot(arr, color=color)
 
         ax.axvspan(min(stimon_info), max(stimon_info), color='r', alpha=0.1)
 
         ax.tick_params(axis='both', labelsize=14)
 
-        x_ticks = np.linspace(0, to_plot.shape[0] - 1, 5)
+        x_ticks = np.linspace(0, stack_time_aligned.shape[0] - 1, 5)
         x_labels = list(map(str, np.linspace(0, duration, 5)))
 
         ax.set_xticks(x_ticks)
