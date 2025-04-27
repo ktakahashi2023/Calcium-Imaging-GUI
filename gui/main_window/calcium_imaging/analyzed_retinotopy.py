@@ -92,7 +92,7 @@ class AnalyzedRetinotopyWidget(QWidget):
     playback_controls: QDockWidget
     retinotopic_info: pd.DataFrame
     color_map_player: ColorMapPlayer
-    open_mask_curator_signal = pyqtSignal(QImage, str, str)
+    open_mask_curator_signal = pyqtSignal(QImage, str, dict, str)
 
     def __init__(self):
         super().__init__()
@@ -193,5 +193,12 @@ class AnalyzedRetinotopyWidget(QWidget):
     def open_mask_curator(self):
         sign_map = QImage(os.path.join(self.save_directory, 'sign_map.jpg'))
 
-        self.open_mask_curator_signal.emit(sign_map, 'retinotopy', self.save_directory)
+        current_timestamp = dict(
+            milliseconds=0,
+            minutes=0,
+            seconds=0
+        )  # placeholder, retinotopy does not utilize the current_timestamp since it
+        # used retinotopic maps
+
+        self.open_mask_curator_signal.emit(sign_map, 'retinotopy',  current_timestamp, self.save_directory)
 
