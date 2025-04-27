@@ -123,6 +123,11 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots, 
                 return_stimon_info=True
             )
 
+            if (cleaned_data is None) and (stim_info is None):
+                continue
+            else:
+                pass
+
             result = (path[0], path[1], cleaned_data.astype(np.float16), path[3], stim_info)
             results.append(result)
 

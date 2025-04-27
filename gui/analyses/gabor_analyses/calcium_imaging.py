@@ -233,6 +233,12 @@ class CalciumImaging(
                 self.analysis_parameters,
                 return_stimon_info=True
             )
+
+            if (result is None) and (info_loop is None):
+                continue
+            else:
+                pass
+
             results.append(result)
             stimon_info.append(info_loop)
             del info_loop
@@ -365,6 +371,10 @@ class CalciumImaging(
             last_nonblack_frame=image_info.get('last_accepted_video_frame'),
             analog_sampling_rate=experiment_parameters.analog_sampling_rate
         )
+
+        if metadata is None:
+            return None, None
+
 
         # actual processing of the signal
 

@@ -1,3 +1,4 @@
+import logging
 import os
 import glob as glb
 from pathlib import PurePath
@@ -623,6 +624,12 @@ class ImportMixin:
 
         stimon_frames: npt.NDArray[np.bool_] = np.zeros(frame_time.shape, dtype=np.bool_)
         stimon_frames[first_stimon:metadata['poststim_samples']] = True
+
+        if first_stimon == 0:
+            logging.warning('A bad frame was detected in the processing, it is dropped from further analyses')
+            return None
+        else:
+            pass
 
         metadata_updated: dict[any] = {
             'original': metadata,
