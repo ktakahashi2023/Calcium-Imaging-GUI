@@ -42,32 +42,8 @@ def correct_visual_stimulus_voltage(
     analog_in: npt.NDArray,
     analog_sampling_rate: np.int32
 ) -> npt.NDArray[np.int32]:
-    """
-    Find the longest continuous stimulus period in an analog input signal.
 
-    Parameters
-    ----------
-    analog_in : npt.NDArray
-        1D array of analog input values.
-    analog_sampling_rate : int
-        The sampling rate of the analog input.
-
-    Returns
-    -------
-    npt.NDArray[np.int32]
-        Boolean array indicating the longest stimulus period within the analog input signal.
-
-    Raises
-    ------
-    AnalogStimuliLengthError
-        If no valid stimulus sequence longer than a specified minimum duration is found.
-
-    Notes
-    -----
-    The function identifies periods where the analog input is non-zero, signifying the presence
-    of a stimulus. It calculates the start and end indices of these periods and then identifies the
-    longest among them. The minimum duration of a valid stimulus is set to 2 milliseconds.
-    """
+    analog_in = np.int32(np.round(zscore(analog_in),0))
 
     stimulus: npt.NDArray[np.int32] = (analog_in != 0).astype(np.int32)
     diff_stimulus: npt.NDArray[np.int32] = np.diff(stimulus)
@@ -294,8 +270,6 @@ class ImportMixin:
             )
         return metadata
 
-
-
     @staticmethod
     def _load_image_file(
             image_file: str,
@@ -520,6 +494,13 @@ class ImportMixin:
 
         """
 
+        # if analog_file == r'A:/amsterdam/ci_data/24-Jul-2025_3\Analog_3.dat':
+        #     breakpoint()
+        # elif analog_file == r'A:/amsterdam/ci_data/24-Jul-2025_3\\Analog_3.dat':
+        #     breakpoint()
+        # elif analog_file == r'A:/amsterdam/ci_data/24-Jul-2025_3/Analog_3.dat':
+        #     breakpoint()
+
         analog_data, analog_info = analog_file
 
         analog_data[0, :] = False
@@ -538,24 +519,27 @@ class ImportMixin:
         analog_data: npt.NDArray[np.int32] = analog_data[:-1, :]
 
         last_frame_changes = np.diff(analog_data[[blue_line, violet_line], :].astype(np.int8), axis=1)
+        # used to identify the latest frame down the way
 
         # analog_info['begin_stimulus_idx'] = np.int32(np.argmax(analog_data[stimulus_line, :] == 1))
 
-        if np.sum(analog_data[stimulus_line, :]) > 200:
-            analog_info['begin_stimulus_idx'] = np.int32(np.argwhere(analog_data[stimulus_line, :] == 1)[0])[0]
-        else:
-            analog_info['begin_stimulus_idx'] = np.int32(np.argwhere(analog_data[stimulus_line, :] == 1)[-1])[0]
+        # if np.sum(analog_data[stimulus_line, :]) > 200:
+        analog_info['begin_stimulus_idx'] = np.int32(np.argwhere(analog_data[stimulus_line, :] == 1)[0])[0]
+        # else:
+        #     analog_info['begin_stimulus_idx'] = np.int32(np.argwhere(analog_data[stimulus_line, :] == 1)[-1])[0]
 
         blue_prop = np.round(np.sum(analog_data[blue_line, :])/analog_data[blue_line, :].size * 100)
         violet_prop = np.round(np.sum(analog_data[violet_line, :])/analog_data[violet_line, :].size * 100)
 
         if np.int32(blue_prop-2) < violet_prop < np.int32(blue_prop+2):
+            begin_last_frame = np.argwhere(last_frame_changes == 1)[-1, 1]
             blue_only = False
-            analog_info['begin_last_frame_idx'] = np.int32(np.argwhere(last_frame_changes == 1)[-1, 1]).flatten()
+            analog_info['begin_last_frame_idx'] = np.int32(begin_last_frame).flatten()
         else:
+            begin_last_frame = np.argwhere(np.abs(last_frame_changes[0, :]) == 1)[-1]
             blue_only = True
             analog_info['begin_last_frame_idx'] = \
-                np.int32(np.argwhere(np.abs(last_frame_changes[0, :]) == 1)[-1]).flatten()[0]
+                np.int32(begin_last_frame).flatten()[0]
 
         return analog_data, analog_info, blue_only
 
@@ -606,7 +590,6 @@ class ImportMixin:
         The updated metadata, including the aligned 'frame_time' and the number of prestimulus frames, is returned.
 
         """
-
         time_conversion_factor: np.float32 = np.float32(1000 / analog_sampling_rate)
 
         begin_last_frame_time: np.float32 = begin_last_frame_idx * time_conversion_factor

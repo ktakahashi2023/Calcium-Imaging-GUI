@@ -375,7 +375,6 @@ class CalciumImaging(
         if metadata is None:
             return None, None
 
-
         # actual processing of the signal
 
         image_processed = image_raw.copy()

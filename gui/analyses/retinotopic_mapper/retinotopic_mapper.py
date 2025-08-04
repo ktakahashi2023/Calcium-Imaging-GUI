@@ -102,7 +102,6 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots, 
         acquisition and the length of the arrays for each direction. They will be used later
         to generate the retinotopic stimulus of a length that is the same as the length of the
         processed stack of images.
-
         """
         paths: list[str] = list(self._get_filepaths(self.directories.get('mixed'), return_filename=True))
         path_stimuli = self.files_wfield_stimuli_alignment(paths, self.flip_info.groupby('trial_start'))
