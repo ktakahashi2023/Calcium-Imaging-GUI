@@ -307,6 +307,7 @@ class MaskPainter(QWidget, AnatomyProjectionHandler):
 
     def accept_intensity_area(self):
 
+
         stack_time_aligned = np.load(os.path.join(self.save_directory, 'stack_time_aligned.npy')) * 10 ** 3
 
         cap = cv2.VideoCapture(os.path.join(self.save_directory, 'stack_time_aligned.avi'))
@@ -326,6 +327,7 @@ class MaskPainter(QWidget, AnatomyProjectionHandler):
             else:
                 pixel_coord = pixel_coords[pos[count-1]: idx, :]
 
+            print(count)
             to_plot.append(np.mean(stack_time_aligned[:, pixel_coord[:, 0], pixel_coord[:, 1]], axis=1,
                               dtype=np.float32))
 
@@ -339,20 +341,30 @@ class MaskPainter(QWidget, AnatomyProjectionHandler):
         fig, ax = plt.subplots(1, 1, layout='tight')
 
         for arr, color in zip(to_plot, colors):
-            ax.plot(arr, color=color)
+            ax.plot(arr, color=color, linewidth=2)
 
-        ax.axvspan(min(stimon_info), max(stimon_info), color='r', alpha=0.1)
+        # ax.axvspan(min(stimon_info), max(stimon_info), color='r', alpha=0.1)
 
         ax.tick_params(axis='both', labelsize=14)
 
-        x_ticks = np.linspace(0, stack_time_aligned.shape[0] - 1, 5)
-        x_labels = list(map(str, np.linspace(0, duration, 5)))
+        # x_ticks = np.linspace(0, stack_time_aligned.shape[0] - 1, 5)
+
+        x_ticks = np.array([min(stimon_info)-60, min(stimon_info), min(stimon_info)+60, min(stimon_info)+120])
+        y_ticks = np.array([-4, 0, 4, 8])
+
+        #x_labels = list(map(str, np.linspace(0, duration, 5)))
+        #x_labels = ["-2", "0", "2", "4"]
+        x_labels = ["", "", "", ""]
+        y_labels = ["", "", "", ""]
 
         ax.set_xticks(x_ticks)
         ax.set_xticklabels(x_labels)
 
-        ax.set_xlabel('Time (s)', fontsize=18)
-        ax.set_ylabel("ΔF/F", fontsize=18)
+        ax.set_yticks(y_ticks)
+        ax.set_yticklabels(y_labels)
+
+        #ax.set_xlabel('Time (s)', fontsize=18)
+        #ax.set_ylabel("ΔF/F", fontsize=18)
 
         save_name = os.path.join(self.save_directory, f'intensity_over_time.png')
 

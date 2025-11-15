@@ -54,7 +54,14 @@ class VideoDataManager(QObject, ExportMixin, WatershedMixin, PlayersMixin):
         else:
             raise NotImplementedError(f"to_video type {type(to_video)} not supported")
 
-        self.frame_status = np.load(frame_status_file)
+        frame_status = np.load(frame_status_file)
+        last_stimon = np.where(frame_status == 1)[0][-1]
+        frame_status[last_stimon:] = 2
+
+        self.frame_status = frame_status
+
+        # identification of post-stimulus frames was added here for
+        # retrocompatibility with previosuly processed datasets
 
         self.retinotopic_stimulus = None
 

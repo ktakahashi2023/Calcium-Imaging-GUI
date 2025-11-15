@@ -186,7 +186,7 @@ STIMULUS_MONITOR_RESOLUTION_Y:
   decimals: null
 
 COLORMAP_RANGE_MIN:
-  default: 20
+  default: 110
   dropdown: FALSE
   numeric: TRUE
   double: FALSE
@@ -197,7 +197,7 @@ COLORMAP_RANGE_MIN:
   decimals: null
 
 COLORMAP_RANGE_MAX:
-  default: 30
+  default: 120
   dropdown: FALSE
   numeric: TRUE
   double: FALSE

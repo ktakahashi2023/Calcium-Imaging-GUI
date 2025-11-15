@@ -307,3 +307,6 @@ class PlaybackControlsWidget(QDockWidget):
         elif status == 1:
             self.status_bar.setText("Stimulus On")
             self.status_bar.setStyleSheet("QLabel { background-color : red; color : white; }")
+        elif status ==2:
+            self.status_bar.setText("Post-stimulus")
+            self.status_bar.setStyleSheet("QLabel { background-color : yellow; color : black; }")
