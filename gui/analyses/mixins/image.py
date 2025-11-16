@@ -9,7 +9,7 @@ from scipy.ndimage import gaussian_filter
 
 class ImageMixin:
 
-    def process_single_colorline(
+    def remove_badframes_and_interpolate(
             self,
             image_raw: npt.NDArray[np.uint16],
             baseline_duration: np.int32,

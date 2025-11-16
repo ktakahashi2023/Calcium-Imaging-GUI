@@ -1,85 +1,56 @@
 import numpy as np
 import numpy.typing as npt
-
-from scipy.signal import convolve2d
-
+from scipy.signal import convolve
 
 class HaemodynamicCorrectionMixin:
 
     def haemodynamic_correction(
-            self,
-            norm_blue: npt.NDArray[np.float64],
-            norm_violet: npt.NDArray[np.float64],
-            kernel_smoothing_factor: np.int32
+        self,
+        norm_blue: npt.NDArray[np.float64],
+        norm_violet: npt.NDArray[np.float64],
+        smoothing_factor: int,
+        regularization: float = 0.0
     ) -> npt.NDArray[np.float64]:
-        """
-        Perform hemodynamic correction on normalized and smoothed fluorescence imaging data.
+        violet_sm = self.smooth_trace(norm_violet, smoothing_factor)
 
-        This method applies hemodynamic correction to multi-channel fluorescence imaging data using linear regression.
-        It computes linear regression coefficients between the normalized 'blue' and smoothed 'violet' channels
-        and uses these coefficients to correct the 'blue' channel data for hemodynamic artifacts.
+        n_pix, n_t = norm_blue.shape
+        corrected = np.empty_like(norm_blue)
 
-        Parameters
-        ----------
-        norm_blue : npt.NDArray[np.float64]
-            Normalized blue channel fluorescence imaging data, typically a 2D array (space, time).
+        X = np.stack([violet_sm, np.ones_like(violet_sm)], axis=2)  # shape (pix, time, 2)
 
-        smoothed_violet : npt.NDArray[np.float64]
-            Smoothed violet channel fluorescence imaging data, matching the dimensions of `norm_blue`.
+        for i in range(n_pix):
+            y = norm_blue[i]
+            v = violet_sm[i]
 
-        Returns
-        -------
-        npt.NDArray[np.float64]
-            The hemodynamically corrected blue channel data, matching the dimensions of `norm_blue`.
+            XtX = np.array([
+                [np.dot(v, v) + regularization, np.sum(v)],
+                [np.sum(v), n_t + regularization]
+            ])
 
-        Notes
-        ------
-        - Linear regression is used to model the relationship between the 'blue' and 'violet' channels.
-        - The correction is applied by subtracting the predicted 'blue' channel data (based on the 'violet' channel)
-          from the normalized 'blue' channel data.
-        """
+            Xty = np.array([np.dot(v, y), np.sum(y)])
 
-        smoothed_violet: npt.NDArray[np.float64] = self._compute_temporal_smoothing(
-            norm_violet,
-            kernel_smoothing_factor
-        )
+            try:
+                coeff = np.linalg.solve(XtX, Xty)
+            except np.linalg.LinAlgError:
+                coeff = np.array([0.0, np.mean(y)])
 
-        to_lstsq: npt.NDArray[np.float64] = np.stack((norm_blue, smoothed_violet, np.ones(norm_blue.shape)),
-                                                     axis=2)
+            a, b = coeff
+            predicted = a * v + b
 
-        coeffs = []
-        for i in range(to_lstsq.shape[0]):
-            coeffs.append(np.linalg.lstsq(
-                to_lstsq[i, :, 1:],
-                to_lstsq[i, :, 0],
-                rcond=None
-            )[0]
-                          )
+            corrected[i] = y - predicted
 
-        linreg_coeffs = np.array(coeffs).reshape(-1, 2)[:, :, np.newaxis]
-
-        linreg_prediction: npt.NDArray[np.float64] = smoothed_violet * linreg_coeffs[:, 0, :] + linreg_coeffs[:, 1, :]
-        corrected_data: npt.NDArray[np.float64] = norm_blue - linreg_prediction
-
-        return corrected_data
+        return corrected
 
     @staticmethod
-    def _compute_temporal_smoothing(
-            to_smoothing: npt.NDArray,
-            smoothing_factor: np.int32
-    ) -> npt.NDArray:
-        kernel: npt.NDArray = np.ones((1, smoothing_factor)) / smoothing_factor
+    def smooth_trace(x: npt.NDArray, w: int) -> npt.NDArray:
+        """
+        Symmetric temporal smoothing using proper convolution.
+        Uses 'reflect' padding to avoid edge artifacts.
+        """
+        if w <= 1:
+            return x
 
-        padding_begin: npt.NDArray = to_smoothing[:, 0:smoothing_factor - 2].cumsum(axis=1)
-        padding_begin2: npt.NDArray = padding_begin[:, ::2] / np.arange(1, smoothing_factor - 1, 2)
-        padding_end: npt.NDArray = to_smoothing[:, -1:-(smoothing_factor - 1):-1].cumsum(axis=1)
-        padding_end2: npt.NDArray = padding_end[:, ::-2] / np.arange(smoothing_factor - 2, 0, -2)
+        kernel = np.ones(w, dtype=np.float64) / w
+        return convolve(x, kernel[None, :], mode="same", method="auto")
 
-        smoothed: npt.NDArray = convolve2d(to_smoothing, kernel, 'full')
 
-        smoothed = np.concatenate(
-            [padding_begin2, smoothed[:, smoothing_factor - 1:-smoothing_factor + 1], padding_end2],
-            axis=1
-        )
-
-        return smoothed

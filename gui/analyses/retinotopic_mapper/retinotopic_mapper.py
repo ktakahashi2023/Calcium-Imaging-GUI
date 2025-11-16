@@ -119,7 +119,8 @@ class RetinotopicMapper(CalciumImaging, RetinotopicMapsUtils, RetinotopicPlots, 
                 path[2],
                 self.acquisition_parameters,
                 self.analysis_parameters,
-                return_stimon_info=True
+                return_stimon_info=True,
+
             )
 
             if (cleaned_data is None) and (stim_info is None):

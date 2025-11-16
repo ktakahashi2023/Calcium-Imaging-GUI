@@ -1,10 +1,6 @@
-from itertools import repeat
 import os
-import glob as glb
-import tempfile
 
 import wfield
-import shutil
 import numpy as np
 import numpy.typing as npt
 
@@ -223,15 +219,32 @@ class CalciumImaging(
         stimon_info: list = []
         total_files: int = len(paths) + 6
 
+        log_txt_path: str = os.path.join(self.directories['save_directory'], "run_log.txt")
+        save_dir_validation_plot = os.path.join(self.directories['save_directory'], "validation_plot")
+        if not os.path.exists(save_dir_validation_plot):
+            os.makedirs(save_dir_validation_plot)
+        else:
+            pass
+
+        with open(log_txt_path, 'w') as f:
+            f.write("LOGGING\n")
+
         for i, path in enumerate(paths):
             if not process_stack_callback(i, total_files):
                 break
+
+            save_dir_validation_plot_iter = os.path.join(save_dir_validation_plot, f"iter_{i}")
+            if not os.path.exists(save_dir_validation_plot_iter):
+                os.makedirs(save_dir_validation_plot_iter)
 
             result, info_loop = self._process_calcium_imaging_data(
                 path,
                 self.acquisition_parameters,
                 self.analysis_parameters,
-                return_stimon_info=True
+                return_stimon_info=True,
+                iter_count=i,
+                log_txt_path=log_txt_path,
+                save_dir_validation_plot=save_dir_validation_plot_iter
             )
 
             if (result is None) and (info_loop is None):
@@ -304,6 +317,9 @@ class CalciumImaging(
             experiment_parameters: object,
             analysis_parameters: object,
             return_stimon_info: bool = False,
+            iter_count=None,
+            log_txt_path=None,
+            save_dir_validation_plot=None
 
     ) -> npt.NDArray:
         """
@@ -352,7 +368,10 @@ class CalciumImaging(
             stimulus_line=experiment_parameters.stimulus_line,
             blue_line=experiment_parameters.blue_line,
             violet_line=experiment_parameters.violet_line,
-            analog_sampling_rate=experiment_parameters.analog_sampling_rate
+            analog_sampling_rate=experiment_parameters.analog_sampling_rate,
+            iter_count=iter_count,
+            log_txt_path=log_txt_path,
+            save_dir_validation_plot=save_dir_validation_plot
         )
 
         image_raw: npt.NDArray
@@ -361,7 +380,10 @@ class CalciumImaging(
             image_file,
             experiment_parameters.camera_sampling_rate,
             dark_frames_detection_threshold=analysis_parameters.dark_frames_detection_threshold,
-            blue_only=blue_only
+            blue_only=blue_only,
+            iter_count=iter_count,
+            log_txt_path=log_txt_path,
+            save_dir_validation_plot=save_dir_validation_plot
         )
 
         metadata: dict[str, dict[str, any]] = self.analog_image_realignment(
@@ -369,7 +391,10 @@ class CalciumImaging(
             begin_last_frame_idx=analog_info.get('begin_last_frame_idx'),
             begin_stimulus_idx=analog_info.get('begin_stimulus_idx'),
             last_nonblack_frame=image_info.get('last_accepted_video_frame'),
-            analog_sampling_rate=experiment_parameters.analog_sampling_rate
+            analog_sampling_rate=experiment_parameters.analog_sampling_rate,
+            iter_count=iter_count,
+            log_txt_path=log_txt_path,
+            save_dir_validation_plot=save_dir_validation_plot
         )
 
         if metadata is None:
@@ -381,7 +406,7 @@ class CalciumImaging(
 
         clean_timestamps = metadata['analog_aligned']['frame_time'][:image_info['last_accepted_video_frame']]
 
-        norm_blue = self.process_single_colorline(
+        norm_blue = self.remove_badframes_and_interpolate(
             image_processed,
             baseline_duration=metadata['analog_aligned']['prestim_frames'],
             frame_time=metadata['analog_aligned']['frame_time'],
@@ -395,7 +420,7 @@ class CalciumImaging(
                 image_info['blue_shape'][0], image_info['blue_shape'][1], -1
             )
         else:
-            norm_violet = self.process_single_colorline(
+            norm_violet = self.remove_badframes_and_interpolate(
                 image_processed,
                 baseline_duration=metadata['analog_aligned']['prestim_frames'],
                 channel_indices=image_info['violet_mask'],

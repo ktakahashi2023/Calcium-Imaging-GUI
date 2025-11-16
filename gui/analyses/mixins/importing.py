@@ -4,12 +4,17 @@ import glob as glb
 from pathlib import PurePath
 from tkinter import Tk, filedialog
 
+import plotly.graph_objects as go
+
 import numpy as np
 import numpy.typing as npt
 
 from tifffile import imread
 from scipy.io import loadmat
 from scipy.stats import zscore
+from sklearn.mixture import GaussianMixture
+import numpy as np
+
 
 
 class AnalogStimuliLengthError(Exception):
@@ -36,41 +41,6 @@ class AnalogStimuliLengthError(Exception):
     """
     def __str__(self):
         return "No valid stimuli have been found in analog"
-
-
-def correct_visual_stimulus_voltage(
-    analog_in: npt.NDArray,
-    analog_sampling_rate: np.int32
-) -> npt.NDArray[np.int32]:
-
-    analog_in = np.int32(np.round(zscore(analog_in),0))
-
-    stimulus: npt.NDArray[np.int32] = (analog_in != 0).astype(np.int32)
-    diff_stimulus: npt.NDArray[np.int32] = np.diff(stimulus)
-
-    start_indices: npt.NDArray[np.int32] = np.where(diff_stimulus == 1)[0] + 1
-    end_indices: npt.NDArray[np.int32] = np.where(diff_stimulus == -1)[0] + 1
-
-    if stimulus[0] == 1:
-        start_indices = np.insert(start_indices, 0, 0)
-    if stimulus[-1] == 1:
-        end_indices = np.append(end_indices, len(stimulus))
-
-    sequences: npt.NDArray[np.int32] = np.vstack((start_indices, end_indices)).T
-
-    durations: npt.NDArray[np.int32] = sequences[:, 1] - sequences[:, 0]
-    min_duration: int = int(0.002 * analog_sampling_rate)
-    valid_sequences: npt.NDArray[np.int32] = sequences[durations > min_duration]
-
-    if len(valid_sequences) == 0:
-        raise AnalogStimuliLengthError
-
-    longest_sequence: npt.NDArray[np.int32] = valid_sequences[np.argmax(durations[durations > min_duration])]
-
-    stimulus_clean: npt.NDArray[np.bool_] = np.zeros(analog_in.shape, dtype=np.bool_)
-    stimulus_clean[longest_sequence[0]:longest_sequence[1]] = True
-
-    return stimulus_clean
 
 
 class ImportMixin:
@@ -260,7 +230,6 @@ class ImportMixin:
         }
 
         metadata['frame_time']: npt.NDArray = metadata['frame_time'].flatten() * 86400000  # conversion from Unix time
-
         if metadata['prestim_samples'] + metadata['poststim_samples'] == metadata['im_size']['frames_samples']:
             pass
         else:
@@ -270,80 +239,16 @@ class ImportMixin:
             )
         return metadata
 
-    @staticmethod
     def _load_image_file(
+            self,
             image_file: str,
             sfreq: np.float32,
             dark_frames_detection_threshold: np.float32,
-            blue_only: bool
+            blue_only: bool,
+            iter_count=None,
+            log_txt_path=None,
+            save_dir_validation_plot=None,
     ) -> tuple[npt.NDArray, dict]:
-        """
-        Load image data and infer frame types.
-
-        Parameters:
-        -----------
-        image_file : str
-            The path to the image file to be analyzed.
-
-        sfreq : int
-            The sampling frequency of the data, representing frames per second.
-
-        Returns:
-        --------
-        frame_type : np.chararray
-            A NumPy chararray of the same shape as the input data's third dimension. It contains
-            frame type labels, such as 'dark', 'missed', 'blue', or 'violet', inferred from the
-            image data.
-
-        image_info : dict
-            A dictionary containing information inferred from the image data, including the index of
-            the last non-black frame, missed frames indices, and more.
-
-        Notes:
-        ------
-        This method loads image data from the specified image file and analyzes it to classify individual
-        frames based on their characteristics. The frame types are determined as follows:
-
-        - 'dark' frames are those with stimulus values significantly lower than the minimum stimulus
-          value in the z-scored data (below 95% of the minimum).
-
-        - 'missed' frames are a subset of 'dark' frames, specifically those occurring within the first
-          10 seconds of data (adjusted for the sampling frequency), which might be indicative of missed
-          data capture at the start.
-
-        - 'blue' frames are frames that precede the first 'dark' frame and have a stimulus value
-          greater than 0.2.
-
-        - 'violet' frames are frames that precede the first 'dark' frame and have a stimulus value
-          within the range of -1 to -0.01.
-
-        The function loads the image data from the specified image file and calculates the mean stimulus
-        values across all frames. It then identifies the frame types based on the calculated z-scored data
-        and returns a chararray with the frame type labels.
-
-        The 'last_nonblack_frame' index indicates the last frame before the data turns completely black,
-        based on the calculated frame types and the specified sampling frequency (sfreq).
-
-        The 'missed_frames_idx' is a list of indices indicating frames that are classified as 'missed'.
-
-        Example:
-        ---------
-        >>> image_file = "sample_image.tif"
-        >>> sfreq = 30  # Sampling frequency of 30 frames per second
-        >>> frame_type, image_info = YourClass._load_image(image_file, sfreq)
-        >>> print(frame_type)
-        chararray([['violet', 'violet', 'violet', 'violet', 'violet'],
-                   ['violet', 'violet', 'violet', 'violet', 'violet'],
-                   ['violet', 'violet', 'violet', 'violet', 'violet']], itemsize=6)
-        >>> print(image_info['last_nonblack_frame'])
-        123
-        >>> print(image_info['missed_frames_idx'])
-        [1, 2, 3, 4, 5]
-
-        In this example, the 'image_file' is loaded, and the method preprocesses the image data to
-        determine the frame types. The 'frame_type' variable contains the inferred frame types for each frame,
-        and 'image_info' includes the 'last_nonblack_frame' index and the 'missed_frames_idx'.
-        """
 
         def cut_end(last_accepted_video_frame, data_to_stimulus):
             last_frame_diff = np.abs(np.abs(data_to_stimulus[last_accepted_video_frame]) - np.abs(
@@ -357,12 +262,14 @@ class ImportMixin:
 
         image_data: npt.NDArray = np.transpose(imread(image_file, maxworkers=8), (1, 2, 0))
 
-        data_to_stimulus: npt.NDArray = zscore(image_data.mean(axis=(0, 1)))
+        data_to_stimulus: npt.NDArray = zscore(image_data.mean(axis=(0, 1)))  # zscored along time
 
         data_min: np.int32 = data_to_stimulus.min()
         data_size: int = data_to_stimulus.size
-        dark_idx_threshold: int = data_size - 10
 
+        # identifies dark frames. dark_idx_threshold prevents too-early detection that could happen
+        frames_to_dark_idx_detection = 10  # leave hardcoded
+        dark_idx_threshold: int = data_size - frames_to_dark_idx_detection
         dark_idx_all_rec: npt.NDArray = np.where(data_to_stimulus < data_min * dark_frames_detection_threshold)[0]
         dark_idx_end_rec: npt.NDArray = dark_idx_all_rec[dark_idx_all_rec > dark_idx_threshold]
 
@@ -371,14 +278,19 @@ class ImportMixin:
         frame_mask[dark_idx_all_rec[dark_idx_all_rec < dark_idx_threshold]]: npt.NDArray = False
         last_accepted_video_frame = dark_idx_end_rec[0] - 1
 
+        if (iter_count is not None) and (log_txt_path is not None):
+            with open(log_txt_path, 'a') as f:
+                f.write(f"[ITER {iter_count}]   last_accepted_video_frame: {last_accepted_video_frame}. last_accepted_video_frame: is the last frame that"
+                        f"shows values below {dark_frames_detection_threshold*100}% the data minimum ({data_min}) at the end of the recording. The end"
+                        f"of the recording is represented by the last {frames_to_dark_idx_detection} frames.\n")
+                f.write(f"[ITER {iter_count}]   identified dark frames: {dark_idx_threshold} out of {data_size}")
+
         if blue_only:
             last_accepted_video_frame = cut_end(last_accepted_video_frame, data_to_stimulus)
             frame_mask[last_accepted_video_frame:] = False
             blue_mask = frame_mask
             violet_mask = np.full(blue_mask.shape, False)
             bad_frames_mask = blue_mask
-            # blue_indices = np.nonzero(blue_mask)[0]
-            # violet_indices = np.nonzero(violet_mask)[0]
             last_frame_color = 'blue'
             first_frame_color = 'blue'
 
@@ -391,6 +303,7 @@ class ImportMixin:
 
             rolled_blue_mask: npt.NDArray = np.roll(initial_blue_mask, 1)
             rolled_violet_mask: npt.NDArray = np.roll(initial_violet_mask, 1)
+
             same_color_consecutive: npt.NDArray = (
                     (rolled_blue_mask & initial_blue_mask) |
                     (rolled_violet_mask & initial_violet_mask)
@@ -411,105 +324,123 @@ class ImportMixin:
             last_frame_color = 'blue' if np.argmin(np.array([blue_indices[0], violet_indices[0]])) == 0 else 'violet'
             first_frame_color = 'blue' if np.argmax(np.array([blue_indices[-1], violet_indices[-1]])) == 0 else 'violet'
 
+            # labels, blue_label, violet_label = self.find_violet_blue_frames_gmm(data_to_stimulus)
+            #
+            # initial_blue_mask = (labels == blue_label)
+            # initial_violet_mask = (labels == violet_label)
+            #
+            # blue_mask = initial_blue_mask.copy()
+            # violet_mask = initial_violet_mask.copy()
+            #
+            # rolled_blue = np.roll(initial_blue_mask, 1)
+            # rolled_violet = np.roll(initial_violet_mask, 1)
+            #
+            # same_color_consecutive = (
+            #         (rolled_blue & initial_blue_mask) |
+            #         (rolled_violet & initial_violet_mask)
+            # )
+            #
+            # same_color_consecutive[0] = False
+            # frame_mask &= ~same_color_consecutive
+            #
+            # bad_frames_mask = np.roll(frame_mask, -1)
+            # bad_frames_mask[-1] = False
+            #
+            # blue_mask &= frame_mask
+            # violet_mask &= frame_mask
+            #
+            # blue_indices = np.flatnonzero(blue_mask)
+            # violet_indices = np.flatnonzero(violet_mask)
+            #
+            # last_frame_color = (
+            #     'blue' if blue_indices[0] < violet_indices[0] else 'violet'
+            # )
+            #
+            # first_frame_color = (
+            #     'blue' if blue_indices[-1] > violet_indices[-1] else 'violet'
+            # )
+
+        blue_shape = [image_data.shape[0], image_data.shape[1], np.sum(blue_mask)]
+        violet_shape = [image_data.shape[0], image_data.shape[1], np.sum(violet_mask)]
+        full_shape = [image_data.shape[0], image_data.shape[1], last_accepted_video_frame]
+        bad_frames = np.argwhere(bad_frames_mask[:last_accepted_video_frame] == 0).flatten()
         image_info: dict[any] = {
             'first_black_frame': dark_idx_end_rec[0],
             'last_accepted_video_frame': last_accepted_video_frame,
             'violet_mask': violet_mask,
             'blue_mask': blue_mask,
             'bad_frames_mask': bad_frames_mask,
-            'violet_shape': [image_data.shape[0], image_data.shape[1], np.sum(violet_mask)],
-            'blue_shape': [image_data.shape[0], image_data.shape[1], np.sum(blue_mask)],
-            'full_shape': [image_data.shape[0], image_data.shape[1], last_accepted_video_frame],
+            'violet_shape': violet_shape,
+            'blue_shape': blue_shape,
+            'full_shape': full_shape,
             'last_frame_color': last_frame_color,
             'first_frame_color': first_frame_color,
-            'bad_frames': np.argwhere(bad_frames_mask[:last_accepted_video_frame] == 0).flatten(),
+            'bad_frames': bad_frames,
             'end_black_frames_nr': len(dark_idx_end_rec)
         }
 
+        if (iter_count is not None) and (log_txt_path is not None):
+            with open(log_txt_path, 'a') as f:
+                f.write(
+                    f"[ITER {iter_count}]   last_accepted_video_frame: {last_accepted_video_frame}. "
+                    f"last_accepted_video_frame is the last frame that shows values below "
+                    f"{dark_frames_detection_threshold * 100}% of the data minimum ({data_min}) at the end of the recording. "
+                    f"The end of the recording is represented by the last {frames_to_dark_idx_detection} frames.\n"
+                )
+
+                f.write(
+                    f"[ITER {iter_count}]   identified dark frames: {dark_idx_threshold} out of {data_size}\n"
+                )
+
+                f.write(
+                    f"[ITER {iter_count}]   Shape of the violet frames' matrix: {violet_shape}\n"
+                    f"[ITER {iter_count}]   Shape of the blue frames' matrix: {blue_shape}\n"
+                    f"[ITER {iter_count}]   Shape of the entire matrix matrix: {full_shape}\n"
+                )
+
+                f.write(
+                    f"[ITER {iter_count}]   bad_frames (count={len(bad_frames_mask[:last_accepted_video_frame])}): "
+                    f"{bad_frames.tolist()}\n"
+                )
+                if save_dir_validation_plot:
+                    savedir = self.plot_frame_masks_plotly(
+                        blue_mask=blue_mask,
+                        violet_mask=violet_mask,
+                        bad_frames_mask=bad_frames_mask,
+                        last_accepted_video_frame=last_accepted_video_frame,
+                        savedir=save_dir_validation_plot
+                    )
+                    f.write(
+                        f"[ITER {iter_count}]   validation plot was saved at: {savedir}\n"
+                    )
+
         return image_data, image_info
 
-    @staticmethod
     def _load_analog_files(
+            self,
             analog_file: str,
             stimulus_line: np.int32,
             blue_line: np.int32,
             violet_line: np.int32,
-            analog_sampling_rate: np.float32
+            analog_sampling_rate: np.float32,
+            iter_count = None,
+            log_txt_path = None,
+            save_dir_validation_plot=None,
     ) -> tuple[npt.NDArray, dict, bool]:
-        """
-        Load analog data from a file and perform data preprocessing.
-
-        Parameters:
-        -----------
-        analog_file : str
-            The path to the analog data file to be loaded.
-
-        stimulus_line : np.int32
-            Index indicating the channel with stimulus onset information.
-
-        blue_line : np.int32
-            Index indicating the channel with blue stimulus information.
-
-        violet_line : np.int32
-            Index indicating the channel with violet stimulus information.
-
-        Returns:
-        --------
-            analog_data: npt.NDArray
-                Imported analog data
-            analog_info: dict
-                Info on analog data and stimulus onset
-
-        Raises:
-        --------
-        ValueError:
-            If the length of the 'analog_data' does not match the expected length based on the
-            stimulus onset information, indicating potential data inconsistency.
-
-        Notes:
-        ------
-        This method loads analog data from a specified file and performs several preprocessing steps
-        to extract meaningful information from the data. The analog data is assumed to be a 2D array
-        with time along the columns and various analog channels along the rows.
-
-        1. The data is z-scored along the channel axis.
-
-        2. The method identifies the active stimulus periods in the analog data. It treats the
-           specified 'stimulus_line' as a trigger channel. When a non-zero value is detected
-           on this channel, it is considered as the onset of a stimulus.
-
-        3. For 'blue_line' and 'violet_line', the method marks stimulus periods by
-           checking the z-scored data. If the z-score is less than 0, it is considered as not
-           part of the stimulus period; otherwise, it is considered as part of the stimulus.
-
-        4. The last channel is dropped as it typically contains only noise in the setup. The data
-           is converted to int64 for further analysis.
-
-        5. The method calculates the beginning of the last frame by finding indices where a stimulus
-           frame begins, based on changes in the values of the 'blue_line' and 'violet_line' channels.
-           This information is added to 'analog_info'.
-
-        Returns a tuple containing the preprocessed analog data and the modified 'analog_info'
-        dictionary.
-
-        """
-
-        # if analog_file == r'A:/amsterdam/ci_data/24-Jul-2025_3\Analog_3.dat':
-        #     breakpoint()
-        # elif analog_file == r'A:/amsterdam/ci_data/24-Jul-2025_3\\Analog_3.dat':
-        #     breakpoint()
-        # elif analog_file == r'A:/amsterdam/ci_data/24-Jul-2025_3/Analog_3.dat':
-        #     breakpoint()
-
         analog_data, analog_info = analog_file
+
+        analog_data_debug = analog_data.copy()
 
         analog_data[0, :] = False
 
         zscored: npt.NDArray[np.uint16] = zscore(analog_data, axis=1)
 
-        analog_data[stimulus_line, :] = correct_visual_stimulus_voltage(
-            analog_data[stimulus_line, :],
-            analog_sampling_rate=analog_sampling_rate
+        analog_data[stimulus_line, :], dur_longest_debug = self.correct_visual_stimulus_voltage(
+            zscored[stimulus_line, :],
+            analog_sampling_rate=analog_sampling_rate,
+            iter_count=iter_count,
+            log_txt_path=log_txt_path,
+            return_debugging_info=True
         )
 
         # replace with z-scored values
@@ -528,28 +459,48 @@ class ImportMixin:
         # else:
         #     analog_info['begin_stimulus_idx'] = np.int32(np.argwhere(analog_data[stimulus_line, :] == 1)[-1])[0]
 
-        blue_prop = np.round(np.sum(analog_data[blue_line, :])/analog_data[blue_line, :].size * 100)
-        violet_prop = np.round(np.sum(analog_data[violet_line, :])/analog_data[violet_line, :].size * 100)
+        analog_info['begin_last_frame_idx'], blue_only = self.check_blueonly_signal(
+            blue_data=analog_data[blue_line, :],
+            violet_data=analog_data[violet_line, :],
+            last_frame_changes=last_frame_changes,
+            iter_count=iter_count,
+            log_txt_path=log_txt_path
+        )
 
-        if np.int32(blue_prop-2) < violet_prop < np.int32(blue_prop+2):
-            begin_last_frame = np.argwhere(last_frame_changes == 1)[-1, 1]
-            blue_only = False
-            analog_info['begin_last_frame_idx'] = np.int32(begin_last_frame).flatten()
-        else:
-            begin_last_frame = np.argwhere(np.abs(last_frame_changes[0, :]) == 1)[-1]
-            blue_only = True
-            analog_info['begin_last_frame_idx'] = \
-                np.int32(begin_last_frame).flatten()[0]
+        if (iter_count is not None) and (log_txt_path is not None):
+            with open(log_txt_path, 'a') as f:
+                f.write(f"[ITER {iter_count}] begin_stimulus_idx: {analog_info['begin_stimulus_idx']}. func _load_analog_files\n")
+                if save_dir_validation_plot:
+                    savedir = self.plot_analog_data_validation(
+                        save_dir_validation_plot,
+                        stimulus=analog_data[stimulus_line, :],
+                        blue=analog_data[blue_line, :],
+                        violet=analog_data[violet_line, :],
+                        name=r"analog_processed.html"
+                    )
+
+                    savedir_raw = self.plot_analog_data_validation(
+                        save_dir_validation_plot,
+                        stimulus=analog_data_debug[stimulus_line, :],
+                        blue=analog_data_debug[blue_line, :],
+                        violet=analog_data_debug[violet_line, :],
+                        name="analog_raw.html"
+                    )
+                    f.write(f"[ITER {iter_count}] Analog signals validation plots for RAW SIGNALS were saved to: {savedir_raw}")
+                    f.write(f"[ITER {iter_count}] Analog signals validation plots were saved to: {savedir}")
 
         return analog_data, analog_info, blue_only
 
-    @staticmethod
     def analog_image_realignment(
+            self,
             metadata: dict,
             begin_last_frame_idx: np.int32,
             begin_stimulus_idx: np.int32,
             last_nonblack_frame: np.int32,
-            analog_sampling_rate: np.float32
+            analog_sampling_rate: np.float32,
+            iter_count=None,
+            log_txt_path=None,
+            save_dir_validation_plot=None,
     ):
         """
         Perform realignment of analog and image frame time information.
@@ -600,13 +551,22 @@ class ImportMixin:
         frame_time: npt.NDArray[np.float32] = begin_last_frame_time+1 - metadata_ft[last_nonblack_frame] + metadata_ft
 
         # finding first stimulus on frame.
-        # previously was: first_stimon: np.int32 = np.argmin(np.abs(frame_time - begin_stimulus_time))
-        differences: npt.NDArray[np.float64] = frame_time - begin_stimulus_time
-        negative_indices: npt.NDArray[np.int64] = np.where(differences > 0)[0]
-        first_stimon: np.int32 = np.int32(negative_indices[np.argmin(np.abs(differences[negative_indices]))])
+        first_stimon: np.int32 = np.argmin(np.abs(frame_time - begin_stimulus_time))
+        # differences: npt.NDArray[np.float64] = frame_time - begin_stimulus_time
+        # negative_indices: npt.NDArray[np.int64] = np.where(differences > 0)[0]
+        # first_stimon: np.int32 = np.int32(negative_indices[np.argmin(np.abs(differences[negative_indices]))])
 
         stimon_frames: npt.NDArray[np.bool_] = np.zeros(frame_time.shape, dtype=np.bool_)
         stimon_frames[first_stimon:metadata['poststim_samples']] = True
+
+        if (iter_count is not None) and (log_txt_path is not None):
+            with open(log_txt_path, 'a') as f:
+                f.write(f"[ITER {iter_count}] first frame after stimulus on: {first_stimon}\n")
+                if save_dir_validation_plot is not None:
+                    savedir = self.plot_analog_image_realignment_validation(
+                        frame_time, stimon_frames, first_stimon, save_dir_validation_plot
+                    )
+                    f.write(f"[ITER {iter_count}] Analog signals validation plots were saved to: {savedir}")
 
         if first_stimon == 0:
             logging.warning('A bad frame was detected in the processing, it is dropped from further analyses')
@@ -620,3 +580,231 @@ class ImportMixin:
         }
 
         return metadata_updated
+
+    @staticmethod
+    def plot_frame_masks_plotly(
+            blue_mask,
+            violet_mask,
+            bad_frames_mask,
+            last_accepted_video_frame,
+            savedir
+    ):
+
+        savedir = os.path.join(savedir, 'frames.html')
+
+        blue = blue_mask.astype(int)
+        violet = violet_mask.astype(int)
+        bad = bad_frames_mask.astype(int)
+
+        x = np.arange(len(blue))
+
+        fig = go.Figure()
+
+        fig.add_trace(go.Scatter(
+            x=x, y=blue,
+            name="blue_mask (blue)",
+            mode="lines"
+        ))
+
+        fig.add_trace(go.Scatter(
+            x=x, y=violet,
+            name="violet_mask (violet)",
+            mode="lines"
+        ))
+
+        fig.add_trace(go.Scatter(
+            x=x, y=bad,
+            name="bad_frames_mask (black)",
+            mode="lines"
+        ))
+
+        fig.add_trace(go.Scatter(
+            x=[last_accepted_video_frame, last_accepted_video_frame],
+            y=[0, 1],
+            name="last_accepted_video_frame",
+            mode="lines",
+            line=dict(dash="dash")
+        ))
+
+        fig.update_layout(
+            title="Frame analysis",
+            xaxis_title="Frame index",
+            yaxis_title="Mask value (binary)",
+            template="simple_white"
+        )
+
+        fig.write_html(savedir)
+
+        return savedir
+
+    @staticmethod
+    def plot_analog_image_realignment_validation(frame_time, stimon_frames, first_stimon, savedir):
+
+        savedir = os.path.join(savedir, 'metadata_image_realignment.html')
+
+        x = np.arange(len(frame_time))
+
+        fig = go.Figure()
+
+        fig.add_trace(go.Scatter(
+            x=x,
+            y=stimon_frames.astype(int),
+            name="stimon_frames",
+            mode="lines"
+        ))
+
+        fig.add_trace(go.Scatter(
+            x=[first_stimon, first_stimon],
+            y=[np.min(frame_time), np.max(frame_time)],
+            name="first_stimon",
+            mode="lines",
+            line=dict(dash="dash")
+        ))
+
+        fig.update_layout(
+            title="Analog to frames alignment",
+            xaxis_title="Frame Index",
+            yaxis_title="Value",
+            template="simple_white"
+        )
+
+        fig.write_html(savedir)
+        return savedir
+
+    @staticmethod
+    def correct_visual_stimulus_voltage(
+            analog_in: npt.NDArray,
+            analog_sampling_rate: np.int32,
+            iter_count=None,
+            log_txt_path=None,
+            return_debugging_info=False
+    ) -> npt.NDArray[np.int32]:
+
+        analog_in = np.int32(np.round(analog_in, 0))
+
+        stimulus: npt.NDArray[np.int32] = (analog_in > 0).astype(np.int32)
+        diff_stimulus: npt.NDArray[np.int32] = np.diff(stimulus)
+
+        start_indices: npt.NDArray[np.int32] = np.where(diff_stimulus == 1)[0] + 1
+        end_indices: npt.NDArray[np.int32] = np.where(diff_stimulus == -1)[0] + 1
+
+        if stimulus[0] == 1:
+            start_indices = np.insert(start_indices, 0, 0)
+        if stimulus[-1] == 1:
+            end_indices = np.append(end_indices, len(stimulus))
+
+        sequences: npt.NDArray[np.int32] = np.vstack((start_indices, end_indices)).T
+
+        durations: npt.NDArray[np.int32] = sequences[:, 1] - sequences[:, 0]
+
+        min_duration: int = int(0.002 * analog_sampling_rate)
+        valid_sequences: npt.NDArray[np.int32] = sequences[durations > min_duration]
+
+        if len(valid_sequences) == 0:
+            raise AnalogStimuliLengthError
+
+        longest_sequence: npt.NDArray[np.int32] = valid_sequences[np.argmax(durations[durations > min_duration])]
+
+        dur_longest = longest_sequence[-1] - longest_sequence[0]
+        if (iter_count is not None) and (log_txt_path is not None):
+            with open(log_txt_path, 'a') as f:
+                f.write(f'[ITER {iter_count}] Stimulus duration: {dur_longest} samples\n')
+                f.write(f'[ITER {iter_count}] Stimulus duration: {dur_longest / analog_sampling_rate} seconds\n')
+                f.write(f'[ITER {iter_count}] Analog sampling rate: {analog_sampling_rate} Hz\n')
+                f.write(f'[ITER {iter_count}] Analog indexes for stimulus begin'
+                        f'(func: correct_visual_stimulus_voltage): {longest_sequence[0]}'
+                        f'\n')
+                f.write(f'[ITER {iter_count}] Analog indexes for stimulus end'
+                        f'(func: correct_visual_stimulus_voltage): {longest_sequence[-1]}'
+                        f'\n')
+
+        stimulus_clean: npt.NDArray[np.bool_] = np.zeros(analog_in.shape, dtype=np.bool_)
+        stimulus_clean[longest_sequence[0]:longest_sequence[1]] = True
+
+        if return_debugging_info:
+            return stimulus_clean, dur_longest
+        else:
+            return stimulus_clean
+
+    @staticmethod
+    def find_violet_blue_frames_gmm(data_to_stimulus):
+        x = data_to_stimulus.reshape(-1, 1)
+
+        gmm = GaussianMixture(
+            n_components=2,
+            covariance_type='full',
+            max_iter=500,
+            tol=1e-6,
+            random_state=0
+        )
+        gmm.fit(x)
+
+        labels = gmm.predict(x)
+
+        means = gmm.means_.flatten()
+        blue_label = np.argmax(means)  # higher intensity = blue
+        violet_label = np.argmin(means)  # lower intensity = violet
+
+        return labels, blue_label, violet_label
+
+    @staticmethod
+    def check_blueonly_signal(blue_data, violet_data, last_frame_changes, iter_count=None, log_txt_path=None):
+        blue_prop = np.round(np.sum(blue_data) / blue_data.size * 100)
+        violet_prop = np.round(np.sum(violet_data) / violet_data.size * 100)
+        # here I calculate the proportion of events per each channel. If both blue and violet
+        # are being used, I expect to be closed to 50%. if not, blue only is detected (violet only never happens)
+
+        tolerance = 5
+
+        if (np.int32(blue_prop - tolerance) < violet_prop < np.int32(blue_prop + tolerance)) and (45 < violet_prop < 55):
+            begin_last_frame = np.argwhere(last_frame_changes == 1)[-1, 1]
+            blue_only = False
+            begin_last_frame_idx = np.int32(begin_last_frame).flatten()[0]
+        else:
+            begin_last_frame = np.argwhere(np.abs(last_frame_changes[0, :]) == 1)[-1]
+            blue_only = True
+            begin_last_frame_idx = \
+                np.int32(begin_last_frame).flatten()[0]
+
+        if (iter_count is not None) and (log_txt_path is not None):
+            with open(log_txt_path, 'a') as f:
+                f.write(
+                    f"[ITER {iter_count}]  Percentage of analog samples in violet_line above mean: {violet_prop} %.\n")
+                f.write(f"[ITER {iter_count}]  Percentage of analog samples in blue_line above mean: {blue_prop} %.\n")
+                f.write(
+                    f"[ITER {iter_count}]  How to read this information: if the proportion is similar (tolerance was set to"
+                    f"{blue_prop} +/- {tolerance} the recording is considered violet stimulus active.")
+                f.write(f"[ITER {iter_count}]  Blue Only: {blue_only}. If true, violet line was not detected\n")
+        return begin_last_frame_idx, blue_only
+
+    @staticmethod
+    def plot_analog_data_validation(savedir, stimulus, blue, violet, name):
+        savedir = os.path.join(savedir, name)
+
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(
+            y=stimulus,
+            name="Stimulus Line",
+            mode="lines",
+        ))
+
+        fig.add_trace(go.Scatter(
+            y=blue,
+            name="Blue Line",
+            mode="lines",
+        ))
+
+        fig.add_trace(go.Scatter(
+            y=violet,
+            name="Violet Line",
+            mode="lines",
+        ))
+
+        fig.update_layout(
+            title="Analog signals after processing",
+            xaxis_title="Time (samples)",
+            yaxis_title="Binary Value",
+            template="simple_white",
+        )
+        fig.write_html(savedir)
+        return savedir
