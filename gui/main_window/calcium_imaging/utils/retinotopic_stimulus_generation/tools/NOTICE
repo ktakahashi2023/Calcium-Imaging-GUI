@@ -1,0 +1,11 @@
+The modules in this folder, including IO/, are adapted from retinotopic_mapping
+by Jun Zhuang, (c) 2016 Allen Institute:
+https://github.com/zhuangjun1981/retinotopic_mapping
+
+retinotopic_mapping is distributed under the GNU General Public License,
+version 3. These modules remain under that license; see LICENSE in the root
+of this repository.
+
+The modules were modified for ARC-INTREPID Imaging starting in January 2024:
+they were renamed, their imports were rewritten for this package, and they
+are used here to regenerate the retinotopic stimulus movie.
