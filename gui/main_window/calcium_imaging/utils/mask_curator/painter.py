@@ -8,7 +8,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import cv2
 import numpy.typing as npt
-from flatbuffers.builder import np
 import os
 from PyQt6.QtCore import Qt, QRect, QPoint, pyqtSignal
 from PyQt6.QtGui import QImage, QPainter, QPen, QBrush, QPixmap, QPolygon, QColor
@@ -92,7 +91,7 @@ class MaskPainter(QWidget, AnatomyProjectionHandler):
         self._draw_mask_outline(self.contours, painter)
 
         if add_previously_drawn_points:
-            if draw_history:
+            if draw_history and self.drawing_history is not None:
                 coords = self._prepare_coordinates_to_drawing(list(chain.from_iterable(self.drawing_history)))
             else:
                 coords = self._prepare_coordinates_to_drawing(self.drawn_pixels_coord)
@@ -168,8 +167,10 @@ class MaskPainter(QWidget, AnatomyProjectionHandler):
         else:
             draw_history = False
 
-        self.generate_starting_painter(background_pixmap, add_previously_drawn_points=True, draw_history=draw_history)
+        if self.painter:
+            self.painter.end()
         self.background = background_pixmap.toImage()
+        self.generate_starting_painter(self.background, add_previously_drawn_points=True, draw_history=draw_history)
 
         self.update()
 

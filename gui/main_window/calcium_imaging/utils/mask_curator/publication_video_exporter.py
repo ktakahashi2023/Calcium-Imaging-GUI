@@ -9,9 +9,15 @@ from .anatomy_image_handler import AnatomyProjectionHandler
 class PublicationVideoExporter(AnatomyProjectionHandler):
     def export_publication_video(self):
 
-        anatomy_pixmap, anatomy_qt, anatomy_cv2 = self._import_anatomy()
+        anatomy = self._import_anatomy()
+        if anatomy is None:
+            return None
+        anatomy_pixmap, anatomy_qt, anatomy_cv2 = anatomy
 
-        colormap_cap, name = self._import_colormap()
+        colormap = self._import_colormap()
+        if colormap is None:
+            return None
+        colormap_cap, name = colormap
 
         fps = colormap_cap.get(cv2.CAP_PROP_FPS)
         width = int(colormap_cap.get(cv2.CAP_PROP_FRAME_WIDTH))

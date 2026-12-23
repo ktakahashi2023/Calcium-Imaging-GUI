@@ -4,13 +4,15 @@ import yaml
 
 
 class Defaults:
-    _defaults_list: list = []
-    _defaults_dropdown_list: list = []
+    _defaults_list: list
+    _defaults_dropdown_list: list
 
     def __init__(self, custom_file: str, factory_file: str):
         self.custom_file: str = custom_file
         self.factory_file: str = factory_file
         self.package = 'gui.defaults'
+        self._defaults_list = []
+        self._defaults_dropdown_list = []
         self.load_settings()
         self.factory_defaults: dict = self.load_yaml(self.package, self.factory_file)
 

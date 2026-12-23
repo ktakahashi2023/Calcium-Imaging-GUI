@@ -23,14 +23,18 @@ class GaborMapping(QWidget):
 
         progress_dialog = AnalysisProgressDialog(self, "Gabor Mapping Analyzes")
 
-        if fragmented:
-            gabor_mapping.process_stack_gui_fragmented(
-                process_stack_callback=progress_dialog.update_progress,
-                fragments=fragments,
-                nfiles=nfiles
-            )
-        else:
-            gabor_mapping.process_stack_gui(process_stack_callback=progress_dialog.update_progress)
+        try:
+            if fragmented:
+                gabor_mapping.process_stack_gui_fragmented(
+                    process_stack_callback=progress_dialog.update_progress,
+                    fragments=fragments,
+                    nfiles=nfiles
+                )
+            else:
+                gabor_mapping.process_stack_gui(process_stack_callback=progress_dialog.update_progress)
+        except Exception:
+            progress_dialog.hide()
+            raise
 
         if progress_dialog.wasCanceled():
             return False

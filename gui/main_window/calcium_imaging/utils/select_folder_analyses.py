@@ -112,6 +112,7 @@ class SelectFolderDialog(QDialog, ImportMixin):
 
         self.validity_status = None
         self.folder_to_analyses: str | None = None
+        self.ttl_folder: str | None = None
 
         self.select_folder_button = QPushButton("Select Calcium Imaging Folder", self)
         self.select_folder_button.clicked.connect(self.open_folder_dialog_calcium_imaging)
@@ -156,33 +157,38 @@ class SelectFolderDialog(QDialog, ImportMixin):
         )
 
     def __accept(self):
-        if hasattr(self, 'experiment_parameters'):
-            pass
-        else:
+        if self.folder_to_analyses is None:
+            QMessageBox.critical(self, "Error", "No folder selected")
+            return
+
+        if self.retinotopy and self.ttl_folder is None:
+            QMessageBox.critical(self, "Error", "No TTL folder selected")
+            return
+
+        if self.validity_status != "Valid":
+            validity_box = QMessageBox(
+                QMessageBox.Icon.Warning,
+                "Warning",
+                "Some files are likely missing. Please check the validity status. "
+                "If you want to proceed anyway, press Analyze",
+                parent=self
+            )
+            analyze_button = validity_box.addButton("Analyze", QMessageBox.ButtonRole.AcceptRole)
+            validity_box.addButton(QMessageBox.StandardButton.Cancel)
+            validity_box.exec()
+            if validity_box.clickedButton() is not analyze_button:
+                return
+
+        if not hasattr(self, 'experiment_parameters'):
             if self.retinotopy:
                 self.experiment_parameters = DefaultsDialog(self, gabor_or_retinotopy='retinotopy').defaults.defaults
             else:
                 self.experiment_parameters = DefaultsDialog(self, gabor_or_retinotopy='gabor').defaults.defaults
 
-        if hasattr(self, 'folder_to_analyses'):
-
-            if self.validity_status == "Valid":
-                pass
-            else:
-                validity_box = QMessageBox.warning(
-                    self,
-                    "Warning",
-                    "Some files are likely missing. Please check the validity status."
-                    "If you want to proceed anyway, press Analyze"
-                )
-                validity_box.addButton("Analyze", QMessageBox.ButtonRole.AcceptRole)
-
-            self.accept()
-        else:
-            QMessageBox.critical(self, "Error", "No folder selected")
+        self.accept()
 
     def fragmented_dialog(self):
-        if hasattr(self, 'folder_to_analyses') and self.validity_status == 'Valid':
+        if self.folder_to_analyses is not None and self.validity_status == 'Valid':
             dialog = FragmentedDialog(parent=self, folder_to_analyses=self.folder_to_analyses)
             if dialog.exec() == QDialog.DialogCode.Accepted:
                 self.fragmented = True
@@ -201,12 +207,15 @@ class SelectFolderDialog(QDialog, ImportMixin):
             dialog = DefaultsDialog.for_gabor_analyses(self, retinotopy_or_gabor='gabor')
 
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            self.experiment_parameters = dialog.acquisition_parameters
+            self.experiment_parameters = dialog.experiment_parameters
 
     def open_folder_dialog_calcium_imaging(self):
         folder = QFileDialog.getExistingDirectory(self, "Select Folder for Calcium Imaging")
         if folder:
-            n_trials, validity_status, image_dimensions, baseline_duration = self.preload_for_info(folder)
+            recording_info = self.preload_for_info(folder)
+            if recording_info is None:
+                return
+            n_trials, validity_status, image_dimensions, baseline_duration = recording_info
             self.recording_info_widget.folder_label.setText(f"Selected Calcium Imaging Folder: {folder}")
             self.recording_info_widget.n_trials_label.setText(f"Number of recordings: {n_trials}")
             self.recording_info_widget.trials_validity_status_label.setText(f"Trials validity status: {validity_status}")
@@ -222,9 +231,18 @@ class SelectFolderDialog(QDialog, ImportMixin):
             self.recording_info_widget.ttl_label.setText(f"Selected TTL Folder: {folder}")
             self.ttl_folder = folder
 
-    def preload_for_info(self, folder: str) -> tuple[int, str, str, int]:
+    def preload_for_info(self, folder: str) -> tuple[int, str, str, int] | None:
 
-        metadata_file = loadmat(glb.glob(os.path.join(folder, '*.mat'))[0])
+        metadata_files = glb.glob(os.path.join(folder, '*.mat'))
+        if not metadata_files:
+            QMessageBox.critical(
+                self,
+                "Error",
+                "No frameTimes .mat files were found in the selected folder."
+            )
+            return None
+
+        metadata_file = loadmat(metadata_files[0])
 
         try:
             filepaths = list(self._get_filepaths(folder, return_filename=False))

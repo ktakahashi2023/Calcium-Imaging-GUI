@@ -53,6 +53,8 @@ class DefaultsDialog(QDialog):
 
             if attr['range'] is not None:
                 box.setRange(*attr['range'])
+            else:
+                box.setMaximum(2_147_483_647)
 
             box.setValue(attr['default'])
 

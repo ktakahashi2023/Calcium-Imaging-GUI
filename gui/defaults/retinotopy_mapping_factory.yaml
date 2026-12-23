@@ -193,7 +193,7 @@ COLORMAP_RANGE_MIN:
   prefix: Colormap min
   range:
     - 0
-    - 100
+    - 1000
   decimals: null
 
 COLORMAP_RANGE_MAX:
@@ -204,5 +204,5 @@ COLORMAP_RANGE_MAX:
   prefix: Colormap max
   range:
     - 0
-    - 100
+    - 1000
   decimals: null

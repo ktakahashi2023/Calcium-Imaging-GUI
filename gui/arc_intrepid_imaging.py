@@ -1,4 +1,5 @@
 import os
+import traceback
 
 import numpy as np
 import numpy.typing as npt
@@ -113,13 +114,17 @@ class ArcIntrepidImaging(QMainWindow):
             os.makedirs(save_path, exist_ok=True)
             np.save(os.path.join(save_path, 'fragmentation_info.npy'), frag)
 
-            analyses_output = self.gabor_mapping_widget.start_analyses(
-                experiment_directory=select_folder_dialog.folder_to_analyses,
-                experiment_parameters=select_folder_dialog.experiment_parameters,
-                fragmented=select_folder_dialog.fragmented,
-                fragments=select_folder_dialog.fragments,
-                nfiles=select_folder_dialog.nfiles
-            )
+            try:
+                analyses_output = self.gabor_mapping_widget.start_analyses(
+                    experiment_directory=select_folder_dialog.folder_to_analyses,
+                    experiment_parameters=select_folder_dialog.experiment_parameters,
+                    fragmented=select_folder_dialog.fragmented,
+                    fragments=select_folder_dialog.fragments,
+                    nfiles=select_folder_dialog.nfiles
+                )
+            except Exception as error:
+                self._show_analysis_error(error)
+                return
 
             if analyses_output is False:
                 QMessageBox.information(self, "Information", "Analysis was canceled.")
@@ -133,11 +138,15 @@ class ArcIntrepidImaging(QMainWindow):
         select_folder_dialog = SelectFolderDialog(self.retinotopic_mapping_widget, ttl=True)
         if select_folder_dialog.exec() == QDialog.DialogCode.Accepted:
 
-            analyses_output = self.retinotopic_mapping_widget.start_analyses(
-                ttl_directory=select_folder_dialog.ttl_folder,
-                wfield_directory=select_folder_dialog.folder_to_analyses,
-                experiment_parameters=select_folder_dialog.experiment_parameters
-            )
+            try:
+                analyses_output = self.retinotopic_mapping_widget.start_analyses(
+                    ttl_directory=select_folder_dialog.ttl_folder,
+                    wfield_directory=select_folder_dialog.folder_to_analyses,
+                    experiment_parameters=select_folder_dialog.experiment_parameters
+                )
+            except Exception as error:
+                self._show_analysis_error(error)
+                return
 
             if analyses_output is False:
                 QMessageBox.information(self, "Information", "Analysis was canceled.")
@@ -145,6 +154,14 @@ class ArcIntrepidImaging(QMainWindow):
                 self.setCentralWidget(self.retinotopic_mapping_widget)
                 self.retinotopic_analyses_data = analyses_output
                 self.open_analyzed_retinotopy()
+
+    def _show_analysis_error(self, error: Exception):
+        traceback.print_exc()
+        QMessageBox.critical(
+            self,
+            "Error",
+            f"The analysis stopped because of an error:\n{type(error).__name__}: {error}"
+        )
 
     def open_analyzed_gabor(self):
         try:
