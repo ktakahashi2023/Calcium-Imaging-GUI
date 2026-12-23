@@ -157,6 +157,9 @@ class CalciumImaging(
                     return_stimon_info=True
                 )
 
+                if (result is None) and (info_loop is None):
+                    continue
+
                 results.append(result)
                 stimon_info.append(info_loop)
 
@@ -164,6 +167,12 @@ class CalciumImaging(
                     break
 
                 del result, info_loop
+
+            if not results:
+                raise ValueError(
+                    f"No trial was left to analyse in the fragment starting with {os.path.basename(paths[0][1])}: "
+                    f"see the warnings in the terminal for the dropped trials"
+                )
 
             _fragment_stack, _fragment_stack_averaged, _ = self._time_align_stack(
                 results,
@@ -258,6 +267,9 @@ class CalciumImaging(
 
             if not process_stack_callback(i + 1, total_files):
                 break
+
+        if not results:
+            raise ValueError(f"No trial was left to analyse: see {log_txt_path} for the dropped trials")
 
         count: int = i
 
@@ -385,6 +397,9 @@ class CalciumImaging(
             log_txt_path=log_txt_path,
             save_dir_validation_plot=save_dir_validation_plot
         )
+
+        if image_info is None:
+            return None, None
 
         metadata: dict[str, dict[str, any]] = self.analog_image_realignment(
             metadata=self._load_metadata(time_file),

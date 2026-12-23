@@ -273,6 +273,15 @@ class ImportMixin:
         dark_idx_all_rec: npt.NDArray = np.where(data_to_stimulus < data_min * dark_frames_detection_threshold)[0]
         dark_idx_end_rec: npt.NDArray = dark_idx_all_rec[dark_idx_all_rec > dark_idx_threshold]
 
+        if dark_idx_end_rec.size == 0:
+            self._log_dropped_trial(
+                f"No dark frames were detected in the last {frames_to_dark_idx_detection} frames of "
+                f"{PurePath(image_file).name}",
+                iter_count,
+                log_txt_path
+            )
+            return None, None
+
         frame_mask: npt.NDArray[np.bool_] = np.ones(data_size, dtype=np.bool_)
         frame_mask[dark_idx_end_rec]: npt.NDArray = False
         frame_mask[dark_idx_all_rec[dark_idx_all_rec < dark_idx_threshold]]: npt.NDArray = False
@@ -283,7 +292,7 @@ class ImportMixin:
                 f.write(f"[ITER {iter_count}]   last_accepted_video_frame: {last_accepted_video_frame}. last_accepted_video_frame: is the last frame that"
                         f"shows values below {dark_frames_detection_threshold*100}% the data minimum ({data_min}) at the end of the recording. The end"
                         f"of the recording is represented by the last {frames_to_dark_idx_detection} frames.\n")
-                f.write(f"[ITER {iter_count}]   identified dark frames: {dark_idx_threshold} out of {data_size}")
+                f.write(f"[ITER {iter_count}]   identified dark frames: {dark_idx_threshold} out of {data_size}\n")
 
         if blue_only:
             last_accepted_video_frame = cut_end(last_accepted_video_frame, data_to_stimulus)
@@ -320,6 +329,15 @@ class ImportMixin:
 
             blue_indices = np.nonzero(blue_mask)[0]
             violet_indices = np.nonzero(violet_mask)[0]
+
+            if (blue_indices.size == 0) or (violet_indices.size == 0):
+                self._log_dropped_trial(
+                    f"Blue and violet frames could not be separated in {PurePath(image_file).name} "
+                    f"(no dark frames at the end of the trial?)",
+                    iter_count,
+                    log_txt_path
+                )
+                return None, None
 
             last_frame_color = 'blue' if np.argmin(np.array([blue_indices[0], violet_indices[0]])) == 0 else 'violet'
             first_frame_color = 'blue' if np.argmax(np.array([blue_indices[-1], violet_indices[-1]])) == 0 else 'violet'
@@ -415,6 +433,13 @@ class ImportMixin:
                     )
 
         return image_data, image_info
+
+    @staticmethod
+    def _log_dropped_trial(reason: str, iter_count=None, log_txt_path=None):
+        logging.warning(f"{reason}: the trial is dropped from further analyses")
+        if (iter_count is not None) and (log_txt_path is not None):
+            with open(log_txt_path, 'a') as f:
+                f.write(f"[ITER {iter_count}]   {reason}: the trial is dropped from further analyses\n")
 
     def _load_analog_files(
             self,
